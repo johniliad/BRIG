@@ -18,11 +18,12 @@ return [
         'env' => 'production',
         // Extra origins allowed to call the API (same-origin is always allowed).
         'allowed_origins' => [],
+        'health_token' => 'CHANGE_ME_LONG_RANDOM_VALUE',
         'request_limits' => [
             'small' => 8192,
             'analysis' => 1048576,
             'ai_generate' => 524288,
-            'report' => 2097152,
+            'report' => 1048576,
         ],
     ],
 
@@ -40,6 +41,9 @@ return [
         'per_ip_per_minute' => 6,
         'per_ip_reports_per_hour' => 20,
         'per_session_ai_regenerations' => 20,
+        'report_saves_per_ip_per_hour' => 30,
+        'report_pdf_per_ip_per_hour' => 20,
+        'analysis_per_ip_per_hour' => 60,
         'global_daily_requests' => 300,
         // Applied to the bounded provider prompt, not the complete stored ReportFacts model.
         'max_input_tokens' => 6000,
@@ -65,19 +69,19 @@ return [
         'gemini' => [
             'enabled' => true,
             'api_key' => '', // paste your Gemini key here
-            'model' => 'gemini-1.5-flash',
+            'model' => 'gemini-3.8-flash',
             'privacy_class' => 'third_party_training_use_possible',
         ],
         'groq' => [
             'enabled' => true,
             'api_key' => '', // paste your Groq key here
-            'model' => 'llama-3.1-8b-instant',
+            'model' => 'openai/gpt-oss-20b',
             'privacy_class' => 'third_party_no_training_claim',
         ],
         'cohere' => [
             'enabled' => true,
             'api_key' => '', // paste your Cohere key here
-            'model' => 'command-r',
+            'model' => 'command-a-03-2025',
             'privacy_class' => 'third_party_no_training_claim',
         ],
         'openrouter' => [

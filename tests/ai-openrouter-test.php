@@ -11,7 +11,7 @@ return [
         'max_output_tokens' => 2000,
     ],
     'providers' => [
-        'gemini' => ['api_key' => 'g-fake', 'model' => 'gemini-2.0-flash', 'endpoint' => 'http://127.0.0.1:9/nope'],
+        'gemini' => ['api_key' => 'g-fake', 'model' => 'gemini-3.8-flash', 'endpoint' => 'http://127.0.0.1:9/nope'],
         'openrouter' => ['api_key' => 'sk-or-fake', 'model' => 'openai/gpt-4o-mini', 'endpoint' => 'http://127.0.0.1:8089'],
     ],
 ];

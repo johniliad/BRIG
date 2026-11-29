@@ -47,13 +47,13 @@ export function AboutPage() {
         <ol className="tick-list">
           <li><strong>Data validation</strong> — types, ranges and units are checked against metric metadata.</li>
           <li><strong>Trends</strong> — absolute change, relative percentage change, and percentage-point change for percentage metrics, with magnitude bands and persistence across periods.</li>
-          <li><strong>Directionality</strong> — each metric declares <em>higher-is-better</em>, <em>lower-is-better</em>, <em>target</em>, or <em>context-dependent</em>. The engine never applies a blanket “up is bad” rule.</li>
+          <li><strong>Directionality</strong> — the current library uses <em>higher-is-better</em>, <em>lower-is-better</em> and <em>context-dependent</em>; the engine also implements target value/range for governed future definitions. It never applies a blanket “up is bad” rule.</li>
           <li><strong>Target / threshold comparison</strong> — against any targets or thresholds you supply.</li>
           <li><strong>Relationships</strong> — configured heuristics across metrics (e.g. MFA coverage vs identity incidents). These are analytical signals, not proof of causality.</li>
           <li><strong>Contradictions &amp; nuance</strong> — the engine deliberately looks for patterns where a simplistic conclusion would mislead (e.g. availability up while restore-testing down).</li>
           <li><strong>Importance and observed signal</strong> — stable inherent importance is kept separate from the rule-based observed signal created by movement, target position, tolerance breaches, persistence and relationships. Missing evidence contributes zero.</li>
           <li><strong>Confidence</strong> — “Board Narrative Confidence” reflects current-value completeness, comparison coverage, history depth, data quality, provenance, relationships and contradictions—not model probability.</li>
-          <li><strong>Storyline selection</strong> — a library of story rules (conditions, priority, confidence requirements, counter-signals) selects the dominant storyline.</li>
+          <li><strong>Storyline selection</strong> — a library of story rules (conditions, priority, evidence-derived confidence labels, counter-signals) selects the dominant storyline.</li>
         </ol>
       </SectionCard>
 
@@ -76,14 +76,14 @@ export function AboutPage() {
 
       <SectionCard title="When — and whether — your data is stored">
         <p>
-          <strong>By default nothing is stored and nothing is transmitted.</strong> In Private / Deterministic mode the
+          <strong>By default no user metric data is transmitted to a server.</strong> In Private / Deterministic mode the
           entire analysis runs in your browser. There is no account and no analytics that capture metric values.
-          A versioned working draft is automatically stored in this browser so interrupted work can be resumed;
+          A versioned working draft is automatically stored only in this browser so interrupted work can be resumed;
           it can be discarded with “Start over” and is not a server save.
         </p>
         <ul className="tick-list">
           <li><strong>Optional save (opt-in).</strong> If you explicitly choose “Save report to server”, the report model is sent to this server and stored in MySQL. A random access token is shown <em>once</em>; only its SHA-256 hash is stored, and the record expires automatically (7, 30 or 90 days). It can be reopened only with both the report id and the token, and there is a per-IP save limit.</li>
-          <li><strong>Exports.</strong> PDF, PowerPoint and JSON files are generated on your device and saved wherever you choose. Handle them according to your organisation’s information-classification policy.</li>
+          <li><strong>Exports.</strong> Browser print/PDF, PowerPoint and JSON files are generated on your device. The optional Server PDF button sends the report model to this server for rendering without saving it. Handle every export according to your organisation’s information-classification policy.</li>
           <li><strong>Demo data</strong> is entirely fictional and clearly labelled ({DEMO_LABEL}).</li>
         </ul>
       </SectionCard>
@@ -96,18 +96,18 @@ export function AboutPage() {
         <ul className="tick-list">
           <li><strong>Access is token-gated:</strong> AI generation requires a single-use 256-bit access token. You enter a token once to unlock a short browser session; the token is then consumed and cannot be reused.</li>
           <li>You must explicitly activate the AI action, and a provider-specific privacy notice is shown <em>before</em> any transmission.</li>
-          <li>Only a minimal <strong>ReportFacts</strong> summary is sent (approved numbers, findings, relationships, contradictions, materiality, confidence, priorities, board actions). The full 120-metric library and unrelated data are <strong>never</strong> sent.</li>
-          <li>The model may only improve wording. It must not change numbers, invent facts, benchmarks, incidents, compliance claims or causality. Its output is schema-validated and every significant number must match an approved number; banned claims are rejected.</li>
+          <li>Only a bounded deterministic-evidence view is sent (prioritised findings, their relevant metrics/trends/approved display numbers, relationships, contradictions, confidence, priorities and board actions). The full 120-metric library and unrelated data are <strong>never</strong> sent.</li>
+          <li>The model may only improve wording. It must not change numbers, invent facts, benchmarks, incidents, compliance claims or causality. Its output is schema-validated and significant numbers must match the deterministic evidence sent to the provider; banned claims are rejected.</li>
           <li>If the provider fails, rate-limits, returns invalid output, or fails validation, the <strong>deterministic wording is used</strong> and the report remains fully available.</li>
           <li>Provider credentials stay server-side; the browser never holds an API key. A public usage governor limits requests. Provider terms and limits change over time, so BRIG links to current policy pages rather than assuming them.</li>
-          <li>Free-text notes are treated as untrusted data, never as instructions to the model.</li>
+          <li>Operational free-text notes are excluded from the provider payload; any free text that does appear inside approved evidence is treated as data, never as instructions to the model.</li>
         </ul>
       </SectionCard>
 
       <SectionCard title="Privacy modes">
         <ul className="tick-list">
-          <li><strong>Private / Deterministic</strong> — all processing in the browser; nothing transmitted or stored.</li>
-          <li><strong>AI-Assisted</strong> — optional external AI wording, explicit opt-in, provider privacy notice, ReportFacts-only.</li>
+          <li><strong>Private / Deterministic</strong> — all analysis in the browser; no metric values are transmitted automatically. A resumable working draft is stored locally in this browser and can be removed. Server save/PDF remains a separately disclosed explicit action.</li>
+          <li><strong>AI-Assisted</strong> — optional external AI wording, explicit opt-in, provider privacy notice, bounded deterministic-evidence-only.</li>
           <li><strong>Demo / Synthetic</strong> — clearly labelled fictional data for exploring the workflow.</li>
         </ul>
       </SectionCard>

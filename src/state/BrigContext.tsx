@@ -4,6 +4,7 @@ import type {
   BoardProfile,
   MetricDefinition,
   MetricObservation,
+  NarrativeEditState,
   PrivacyMode,
 } from '../types';
 import { METRICS } from '../data/library';
@@ -12,6 +13,7 @@ import { analyze } from '../engine/analyze';
 import { clearDraft, loadDraft, saveDraft } from '../services/draft';
 import { stepFromLocation } from '../services/routing';
 import { completenessSummary, type CompletenessSummary } from '../services/validation';
+import type { EnhancedNarrative } from '../services/llm';
 
 export type WizardStep =
   | 'landing'
@@ -31,14 +33,8 @@ export interface AiUiState {
   providerLabel?: string;
   providerModel?: string;
   validated?: boolean;
-  enhanced?: {
-    executive_headline: string;
-    executive_summary: string;
-    key_risks: string[];
-    key_achievements: string[];
-    strategic_priorities: string[];
-    board_actions: string[];
-  };
+  enhanced?: EnhancedNarrative;
+  evidenceBase?: string;
 }
 
 interface BrigState {
@@ -48,6 +44,7 @@ interface BrigState {
   observations: Record<string, MetricObservation>;
   privacyMode: PrivacyMode;
   demoActive: boolean;
+  narrativeEdit: NarrativeEditState | null;
   ai: AiUiState;
 }
 
@@ -59,11 +56,13 @@ type Action =
   | { type: 'IMPORT_OBSERVATIONS'; keys: string[]; observations: Record<string, MetricObservation> }
   | { type: 'APPLY_PROVENANCE'; patch: Partial<MetricObservation> }
   | { type: 'PATCH_OBSERVATION'; key: string; patch: Partial<MetricObservation> }
+  | { type: 'NARRATIVE_EDIT'; edit: NarrativeEditState }
+  | { type: 'NARRATIVE_CLEAR' }
   | { type: 'APPLY_DEMO' }
   | { type: 'RESET' }
   | { type: 'SET_PRIVACY'; mode: PrivacyMode }
   | { type: 'AI_START'; providerLabel: string; providerModel: string }
-  | { type: 'AI_SUCCESS'; enhanced: AiUiState['enhanced']; validated: boolean; providerLabel: string; providerModel: string }
+  | { type: 'AI_SUCCESS'; enhanced: AiUiState['enhanced']; validated: boolean; providerLabel: string; providerModel: string; evidenceBase: string }
   | { type: 'AI_ERROR'; message: string }
   | { type: 'AI_CLEAR' };
 
@@ -74,6 +73,7 @@ const initialState: BrigState = {
   observations: {},
   privacyMode: 'deterministic',
   demoActive: false,
+  narrativeEdit: null,
   ai: { status: 'idle' },
 };
 
@@ -129,6 +129,10 @@ function reducer(state: BrigState, action: Action): BrigState {
         },
       };
     }
+    case 'NARRATIVE_EDIT':
+      return { ...state, narrativeEdit: action.edit };
+    case 'NARRATIVE_CLEAR':
+      return { ...state, narrativeEdit: null };
     case 'APPLY_DEMO': {
       const demo = demoObservations();
       const observations: Record<string, MetricObservation> = {};
@@ -140,6 +144,7 @@ function reducer(state: BrigState, action: Action): BrigState {
         observations,
         demoActive: true,
         privacyMode: 'demo',
+        narrativeEdit: null,
         ai: { status: 'idle' },
       };
     }
@@ -158,6 +163,7 @@ function reducer(state: BrigState, action: Action): BrigState {
           validated: action.validated,
           providerLabel: action.providerLabel,
           providerModel: action.providerModel,
+          evidenceBase: action.evidenceBase,
         },
       };
     case 'AI_ERROR':
@@ -197,6 +203,7 @@ export function BrigProvider({ children }: { children: React.ReactNode }) {
         observations: restored.observations,
         privacyMode: restored.privacyMode,
         demoActive: restored.demoActive,
+        narrativeEdit: restored.narrativeEdit ?? null,
       }
     : { ...initialState, step: initialStep });
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(restored?.savedAt ?? null);
@@ -210,10 +217,11 @@ export function BrigProvider({ children }: { children: React.ReactNode }) {
         observations: state.observations,
         privacyMode: state.privacyMode,
         demoActive: state.demoActive,
+        narrativeEdit: state.narrativeEdit,
       }));
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [state.step, state.profile, state.selectedKeys, state.observations, state.privacyMode, state.demoActive]);
+  }, [state.step, state.profile, state.selectedKeys, state.observations, state.privacyMode, state.demoActive, state.narrativeEdit]);
 
   const clearLocalDraft = () => {
     clearDraft();

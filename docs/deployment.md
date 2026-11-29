@@ -11,7 +11,7 @@ opt-in report persistence. **The deterministic report works even if PHP/MySQL/Fi
 | Component | Requirement |
 |-----------|-------------|
 | Web server | Apache with `.htaccess`/mod_rewrite allowed |
-| PHP | 8.3+ (8.1+ minimum) with extensions: `pdo_mysql`, `curl`, `dom`, `mbstring`, `gd`, `xml`, `zip` |
+| PHP | 8.3+ target baseline. Core JSON endpoints need no special extensions; `pdo_mysql` only for DB persistence/KB, `curl` recommended for AI, `iconv` recommended for File_PDF text conversion |
 | Database | MySQL 8.x / MariaDB 10.4+ (optional — only for persistence & DB-backed KB) |
 | File_PDF | Optional — install via PEAR or upload the class, for server-side PDF |
 | Node.js | **Not required on the server** (build locally only) |
@@ -32,14 +32,15 @@ public_html/  (your app web root, e.g. public_html/brig/)
 ├── 500.html
 ├── LICENSE.txt           # from LICENSE — Apache-2.0 copy, required when distributing
 ├── THIRD-PARTY-NOTICES.txt   # from THIRD-PARTY-NOTICES.md — required when distributing (§16)
+├── img/                  # brand/social images copied from public/ by the frontend build
 ├── robots.txt            # crawler rules (internal API excluded)
 ├── sitemap.xml           # submit to Google Search Console
 ├── llms.txt              # LLM-readable description (llmstxt.org)
 ├── api/                  # PHP backend (upload as-is)
 │   ├── health.php metrics.php metric-relationships.php story-rules.php analyse.php
-│   ├── llm/  reports/  lib/  composer.json
+│   ├── ai/  llm/  reports/  lib/  tools/  composer.json
 │   └── vendor/           # optional: place File/PDF.php here (auto-detected) — not committed
-└── data/                 # JSON knowledge base served by the API
+└── data/                 # JSON knowledge base read by the API from the filesystem
     ├── metric-library.json  relationships.json  story-rules.json
 
 /home/USER/brig_private-config/brig.php   # SECRETS (DB creds, provider keys) — OUTSIDE web root
@@ -57,7 +58,7 @@ npm install
 npm run build        # produces dist/
 ```
 
-`dist/` contains `index.html`, hashed JS/CSS in `assets/`, and nothing server-specific.
+`dist/` contains the static frontend (`index.html`, hashed JS/CSS in `assets/`) plus generated deployment artifacts: the branded error pages, licence texts and the Apache `.htaccess` rendered with the origin-lock secret.
 
 ---
 
@@ -81,12 +82,13 @@ deploy/
 ├── index.html  assets/
 ├── 403.html  404.html  500.html
 ├── LICENSE.txt  THIRD-PARTY-NOTICES.txt
+├── img/                      # brand/social images
 ├── robots.txt  sitemap.xml  llms.txt
-├── api/                      # PHP backend (upload as-is)
+├── api/                      # PHP backend (upload as-is, including ai/ and tools/)
 └── data/                     # JSON knowledge base
 ```
 
-Upload the **contents** of `deploy/` into the app web root (e.g. `public_html/brig/`).
+Upload the **contents** of `deploy/` into the document root of the site or subdomain (for example, `public_html/brig/` may be the filesystem document root for `brig.example.com`).
 
 ### Manual equivalent
 
@@ -98,23 +100,21 @@ Upload the **contents** of `deploy/` into the app web root (e.g. `public_html/br
    (secrets — it belongs outside the web root, §7), or `database/`, `scripts/`, `tests/`, `src/`,
    `node_modules/`, `requirements/`.
 
-> **Site must sit at the root of its (sub)domain.** The app uses absolute paths (`/api/...`,
-> `/403.html`, `/LICENSE.txt`), so the document root that serves `brig.iliadis.net` must be the folder
-> you uploaded into — no extra URL sub-path such as `https://domain/brig/`.
+> **Site must sit at the root of its (sub)domain.** The packaged Apache rules, branded error documents
+> and origin-lock deployment are tested as domain-root configuration (for example `/403.html`). The document
+> root that serves `brig.iliadis.net` must therefore be the folder you uploaded into — no extra URL sub-path
+> such as `https://domain/brig/`, even though the frontend itself uses relative asset/API paths.
 
 > **cPanel File Manager hides dotfiles by default.** Enable **Settings → Show Hidden Files** (or use
 > SFTP) when uploading, otherwise `dist/.htaccess` silently never makes it to the server and the
 > origin lock is not installed.
 
-> If your app lives in a subfolder, the API base path is relative (`/api/...`) and works from the app
-> root. If you host at a domain root, upload straight into `public_html/`.
-
 Final check — these URLs should exist after upload:
-- `https://yourdomain.com/brig/` → the app
-- `https://yourdomain.com/brig/api/health.php` → JSON `{"ok":true,...}`
-- `https://yourdomain.com/robots.txt` → crawler rules (API disallowed)
-- `https://yourdomain.com/sitemap.xml` → sitemap for Google
-- `https://yourdomain.com/llms.txt` → description for LLM assistants
+- `https://brig.example.com/` → the app
+- `https://brig.example.com/api/health.php` → JSON `{"ok":true,...}`
+- `https://brig.example.com/robots.txt` → crawler rules (API disallowed)
+- `https://brig.example.com/sitemap.xml` → sitemap for Google
+- `https://brig.example.com/llms.txt` → description for LLM assistants
 
 ---
 
@@ -150,15 +150,20 @@ Point to the class file in the private config (outside the web root):
 
 ### Verify PDF
 
-```bash
-curl -s -X POST https://yourdomain.com/brig/api/reports/pdf.php \
-  -H 'Content-Type: application/json' \
-  -d '{"model":{"profile":{"organisationLabel":"Test"},"narrative":{"headline":"Test"},"executivePosition":{},"confidence":{},"findings":[],"charts":[],"metadata":{}}}' \
-  -o test.pdf -D -
-```
+The endpoint validates the complete generated report model, so hand-written minimal JSON is intentionally rejected.
+Use the app for the positive check: load the demo report → **Server PDF (File_PDF)**.
 
-- `Content-Type: application/pdf` → File_PDF generated the PDF.
-- `Content-Type: text/html` → File_PDF not detected (fallback). Install/upload it or set `pdf.file_pdf_path`.
+- A `.pdf` download → File_PDF generated the PDF.
+- A printable HTML fallback window → File_PDF was not detected. Install/upload it or set `pdf.file_pdf_path`.
+
+As a negative smoke test, invalid input must be rejected rather than rendered:
+
+```bash
+curl -s -X POST https://brig.example.com/api/reports/pdf.php \
+  -H 'Content-Type: application/json' \
+  -d '{"model":{"narrative":{}}}'
+# -> HTTP 400, code invalid_model
+```
 
 > File_PDF uses core PDF fonts (Latin-1). Enable `ext-iconv` so UTF-8 text (dashes, arrows, curly quotes)
 > is transliterated cleanly; otherwise uncommon characters are dropped. No `gd`/`dom` requirement.
@@ -204,15 +209,19 @@ Put credentials in the **private config outside the web root** (next step). Exam
 
 ### Verify persistence
 
-```bash
-# With DB configured, a save returns JSON with id + token; without DB it returns 503 persistence_disabled.
-curl -s -X POST https://yourdomain.com/brig/api/reports/save.php \
-  -H 'Content-Type: application/json' \
-  -d '{"model":{"narrative":{},"facts":{"approved_numbers":[],"approved_metric_keys":[]},"profile":{}}}'
-```
+Use the app for the positive check: generate a report → **Save report to server** → copy the **id** and
+**token** → later **Open saved** (top nav) → paste both → the report renders. Without DB configuration the
+save panel returns 503 `persistence_disabled`.
 
-In the app: generate a report → **Save report to server** → copy the **id** and **token** → later
-**Open saved** (top nav) → paste both → the report renders.
+The endpoint validates the complete generated report model. As a negative smoke test, incomplete JSON must be
+rejected rather than persisted:
+
+```bash
+curl -s -X POST https://brig.example.com/api/reports/save.php \
+  -H 'Content-Type: application/json' \
+  -d '{"model":{"narrative":{},"facts":{}}}'
+# -> HTTP 400 invalid_model when persistence is configured; HTTP 503 persistence_disabled otherwise
+```
 
 ---
 
@@ -238,44 +247,57 @@ return [
     'user' => 'iliadis_brig_user',
     'pass' => '••••••••',
   ],
+  'app' => [
+    // Required only for detailed /api/health.php diagnostics. BRIG_HEALTH_TOKEN
+    // can be used instead so diagnostics remain available if this file is broken.
+    'health_token' => 'long-random-value',
+  ],
   'governor' => [
     'per_ip_per_minute' => 6,
     'per_ip_reports_per_hour' => 20,
     // Keyed on the redeemed AI session (per token), not the client IP.
     'per_session_ai_regenerations' => 20,
+    'report_saves_per_ip_per_hour' => 30,
+    'report_pdf_per_ip_per_hour' => 20,
+    // Public server-side deterministic analysis endpoint.
+    'analysis_per_ip_per_hour' => 60,
     'global_daily_requests' => 300,
   ],
   'pdf' => [
-    // Omit to auto-detect api/vendor/autoload.php
-    'autoload_path' => null,
+    // Omit to auto-detect File/PDF.php in api/vendor or the PHP include path.
+    'file_pdf_path' => null,
   ],
   'providers' => [
     // Enable only providers you are authorised to use. Keys never reach the browser.
-    'groq' => ['enabled' => true, 'api_key' => 'gsk_...', 'model' => 'llama-3.1-8b-instant'],
-    // 'gemini' => ['enabled' => true, 'api_key' => 'AIza...', 'model' => 'gemini-1.5-flash'],
-    // 'cohere' => ['enabled' => true, 'api_key' => '...', 'model' => 'command-r'],
+    'groq' => ['enabled' => true, 'api_key' => 'gsk_...', 'model' => 'openai/gpt-oss-20b'],
+    // 'gemini' => ['enabled' => true, 'api_key' => 'AIza...', 'model' => 'gemini-3.8-flash'],
+    // 'cohere' => ['enabled' => true, 'api_key' => '...', 'model' => 'command-a-03-2025'],
   ],
 ];
 ```
 
 > Never place API keys or DB passwords in `public_html`, the React bundle, or any committed file.
+>
+> Detailed health diagnostics are available only with the configured header token:
+> `curl -H "X-BRIG-Health-Token: long-random-value" https://brig.example.com/api/health.php`
+> The unauthenticated health response intentionally exposes only coarse availability.
 
 ---
 
 ## 8. Step 6 — (Optional) Enable an AI provider
 
 1. Create a key with Gemini, Groq, Cohere or OpenRouter (server-side).
-2. Add it to the `providers` block in your private config with `'enabled' => true` (key presence is the switch).
+2. Add it to the `providers` block in your private config with `'enabled' => true` and a valid key.
    You can also set an env var instead of a literal key: `BRIG_GEMINI_KEY`, `BRIG_GROQ_KEY`,
    `BRIG_COHERE_KEY`, `BRIG_OPENROUTER_KEY`.
 3. In the app, choose **AI-Assisted** mode (top bar). The AI panel lists enabled providers and shows
    the provider-specific privacy notice before any transmission.
 4. Verify:
    ```bash
-   curl -s https://yourdomain.com/brig/api/llm/providers.php
+   curl -s https://brig.example.com/api/llm/providers.php
    ```
-   `enabled` is `true` only when a key is present. `generate.php` only sends **ReportFacts** and
-   falls back to the deterministic report on any failure/429.
+   `enabled` is `true` only when the provider is enabled in config and a key is present. `generate.php` validates the complete `ReportFacts` server-side but forwards only the bounded
+   executive-writing evidence view; it falls back to the deterministic report on any failure/429.
 
 **OpenRouter** is OpenAI-compatible. Set:
 ```php
@@ -301,7 +323,7 @@ Re-verify provider terms at deploy time (they change):
 
 AI generation stays disabled until a visitor redeems a **single-use 256-bit access token**:
 
-- 400 tokens were issued to you. The plaintext list is `ai-access-tokens.txt` — **keep it private and never commit it** (it is git-ignored). Only their SHA-256 hashes ship in the app: `api/lib/ai-tokens-allowed.php` (safe to commit).
+- The active batch contains 400 single-use tokens. When generated, the plaintext list is written to `ai-access-tokens.txt` — **keep it private and never commit it** (it is git-ignored). Only their SHA-256 hashes ship in the app: `api/lib/ai-tokens-allowed.php` (safe to commit).
 - A user enters one token in the AI panel → `POST /api/ai/unlock.php` consumes it (atomic) and returns a short AI session (default TTL 3h) → `POST /api/llm/generate.php` requires that session.
 - A used token cannot be reused (HTTP `409 token_used`). Without a session, generation returns HTTP `403 ai_locked`.
 - Runtime state (used markers + sessions) is stored privately outside the web root — default `~/brig-ai-tokens/` (override with `ai.token_store_path`).
@@ -310,7 +332,7 @@ AI generation stays disabled until a visitor redeems a **single-use 256-bit acce
 
 Verify:
 ```bash
-curl -s -X POST https://YOURDOMAIN/brig/api/ai/unlock.php \
+curl -s -X POST https://brig.example.com/api/ai/unlock.php \
   -H 'Content-Type: application/json' -d '{"token":"<one token from ai-access-tokens.txt>"}'
 # -> {"ok":true,"session":"<64 hex>","expires_at":"..."}
 ```
@@ -332,7 +354,7 @@ per-session regenerations, and a global daily budget. If you see
   markers from retired token batches, run `php api/tools/cleanup_ai_tokens.php`. Markers for tokens still
   in the active allow-list are retained, so one-time tokens cannot become reusable.
 - The AI panel's success line reports the provider/model actually used
-  (e.g. "Enhanced wording from Groq · llama-3.1-8b-instant"); `POST /api/llm/generate.php`
+  (e.g. "Enhanced wording from Groq · openai/gpt-oss-20b"); `POST /api/llm/generate.php`
   also returns `X-BRIG-Provider-Requested` / `X-BRIG-Provider-Used` headers so you can
   confirm routing in DevTools → Network.
 
@@ -345,16 +367,17 @@ per-session regenerations, and a global daily budget. If you see
   redirects** (`DirectorySlash Off`), registers the branded `403/404/500` pages, enforces the
   Cloudflare origin lock (§15), forces HTTPS with a loop-safe minimal-body 301 **placed after the
   origin lock** (CR1 ordering), refuses dotfiles, and blocks `/data`, `/database`, `/scripts`,
-  `/tests`, `/private-config`. `api/.htaccess` additionally blocks `/api/lib`, `/api/vendor`,
-  `/api/storage` and `*.json|*.md|*.sql|*.example.php|*.lock`.
+  `/tests`, `/private-config`, dotfiles and root-level `*.sql` / `*.example.php` files. `api/.htaccess`
+  additionally blocks `/api/lib`, `/api/vendor`, `/api/storage` and `*.json|*.md|*.sql|*.example.php|*.lock`.
 - **Security headers (§11 lists the full set):** the root `.htaccess` sets them with `Header always
   set`, so they appear on **every** response — the SPA, static assets, API JSON and the branded
   error documents alike. The set covers Strict-Transport-Security (1 year, includeSubDomains),
   `X-Content-Type-Options`, `X-Frame-Options: DENY` + `frame-ancestors 'none'`, a strict
   Content-Security-Policy, `Cross-Origin-Opener-Policy` / `Cross-Origin-Resource-Policy`,
   `Permissions-Policy`, `Referrer-Policy`, and Set-Cookie hardening (HttpOnly/Secure/SameSite are
-  appended to any cookie the origin ever emits). PHP mirrors the same headers in
-  `api/lib/bootstrap.php` for hosts without `mod_headers`.
+  appended to any cookie the origin ever emits). PHP mirrors the non-CSP headers in
+  `api/lib/bootstrap.php` for hosts without `mod_headers`; the CSP itself is rendered only by the build
+  because it contains deployment-specific style hashes.
 - **CSP style hashes:** the CSP ships without `style-src 'unsafe-inline'`. The only inline styles
   on the site — the `<style>` block of each error page and the print stylesheet of the
   printable-PDF fallback (`api/lib/print.css`) — are whitelisted by `sha256` hashes that
@@ -382,13 +405,31 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 
 ---
 
+## 9.1 Server-side deterministic analysis endpoint
+
+`POST /api/analyse.php` is a real pure-PHP implementation of the deterministic **evidence layer** (the production server does not need Node.js). It validates metric observations against the deployed metric library, then computes trend direction/magnitude, target and tolerance position, persistence, relationship signals, contradictions, observed-signal materiality, evidence confidence, findings, approved display numbers and provenance. It does not call an AI provider and does not persist the request.
+
+The browser remains the default interactive analysis path; this endpoint provides the shared server-side methodology contract for integrations and future server-rendered workflows. Narrative assembly, storyline selection, chart rendering and slide generation remain client-side presentation/report concerns.
+
+Example:
+
+```bash
+curl -s -X POST https://brig.example.com/api/analyse.php   -H 'Content-Type: application/json'   -d '{"profile":{"currency":"EUR"},"observations":[{"metric_key":"mttd","current":8,"previous":12,"history":[16],"dataQuality":"high"}]}'
+```
+
+A valid response has `ok:true`, `mode:"server_side_deterministic"`, `input_summary`, `trend_results`, `relationship_results`, `contradictions`, `materiality`, `findings`, `confidence` and `approved_numbers`. Unknown metric keys, duplicate metrics, non-numeric values, unexpected observation fields and oversized histories return `400 invalid_analysis_input`. The endpoint is quota-limited by `governor.analysis_per_ip_per_hour` (default 60/hour/IP) and returns `429 rate_limited_analysis` when exhausted.
+
+---
+
 ## 10. Step 8 — Verification checklist
 
 | Check | How | Expected |
 |-------|-----|----------|
 | App loads | open site | Landing page renders |
-| API alive | `GET /api/health.php` | `{"ok":true,"db_connected":true/false,...}` |
+| API alive | `GET /api/health.php` | `{"ok":true,"db_connected":true/false,...}` without detailed internals |
+| Detailed health | `curl -H "X-BRIG-Health-Token: <token>" …/api/health.php` | includes `config_source`, provider key shape and PHP detail |
 | Metrics | `GET /api/metrics.php` | `count: 120` |
+| Server analysis | `POST /api/analyse.php` with one valid observation | `ok:true`, `mode:"server_side_deterministic"`, populated `trend_results` |
 | Relationships | `GET /api/metric-relationships.php` | `count: 53` |
 | Story rules | `GET /api/story-rules.php` | `count: 31` |
 | Providers | `GET /api/llm/providers.php` | list; `enabled` reflects config |
@@ -398,12 +439,12 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 | Request limits | send an oversized JSON body | `413` with `request_too_large` |
 | Demo | click “See Example Report (demo)” | Report renders with counter-signals |
 | Determinism | `npm test` (locally) | all tests pass, incl. `security-headers.test.ts` |
-| Security headers | `curl -sI https://yourdomain.com/brig/ \| grep -iE 'strict-transport\|x-frame\|x-content-type\|content-security\|cross-origin\|permissions-policy'` | every header present |
+| Security headers | `curl -sI https://brig.example.com/ \| grep -iE 'strict-transport\|x-frame\|x-content-type\|content-security\|cross-origin\|permissions-policy'` | every header present |
 | Headers on error pages | `curl -sI https://yourdomain.com/this-page-does-not-exist \| grep -i content-security` | CSP present (Header always set) |
 | Sub-resource integrity | view source of `/` | `integrity="sha384-…"` on the bundle `<script>`/`<link>` tags |
-| No unsafe-inline | `curl -sI https://yourdomain.com/brig/ \| grep -i content-security` | `style-src` lists `sha256` hashes, no `'unsafe-inline'` |
-| Origin lock — via Cloudflare | `curl -sI https://yourdomain.com/brig/` | `200` |
-| Origin lock — origin bypassed | `curl -skI --resolve yourdomain.com:443:<origin-ip> https://yourdomain.com/brig/` | `403` |
+| No unsafe-inline | `curl -sI https://brig.example.com/ \| grep -i content-security` | `style-src` lists `sha256` hashes, no `'unsafe-inline'` |
+| Origin lock — via Cloudflare | `curl -sI https://brig.example.com/` | `200` |
+| Origin lock — origin bypassed | `curl -skI --resolve brig.example.com:443:<origin-ip> https://brig.example.com/` | `403` |
 | Origin lock — header present | same, plus `-H "X-Origin-Secret: <secret>"` | `200` |
 | 403 page | `curl -sk --resolve yourdomain.com:443:<origin-ip> https://yourdomain.com/` (no header) | branded 403 page (site header + footer) |
 | 404 page | open `https://yourdomain.com/this-page-does-not-exist` | branded 404 page |
@@ -418,8 +459,8 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 - **No secrets in the bundle.** Provider keys and DB credentials are read server-side from a private
   config outside the web root.
 - **ReportFacts-only AI.** The proxy sends a minimal evidence payload, separates trusted instructions /
-  trusted facts / untrusted notes, and **validates output** (schema + numeric match to approved numbers +
-  banned-claim filter). The complete deterministic ReportFacts model remains in BRIG; the provider receives a
+  trusted facts, excludes operational free-text notes, and **validates output** (schema + numeric match to the exact
+  deterministic evidence sent to the provider + banned-claim filter). The complete deterministic ReportFacts model remains in BRIG; the provider receives a
   bounded executive-writing view containing up to eight prioritized findings and only their referenced metric
   evidence, plus bounded relationships, contradictions, priorities and actions. Any failure → deterministic fallback.
 - **Public AI governor** (per-IP/min, per-IP/hour, per-session, global daily) with atomic file counters,
@@ -449,8 +490,8 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 - **Cloudflare origin lock:** every request must carry the `X-Origin-Secret` header that Cloudflare
   injects; the value is rendered into `dist/.htaccess` at build time from a git-ignored file and never
   committed (§15, requirement CR1–CR12). Direct-to-origin requests get `403`.
-- **Privacy default:** Private/Deterministic mode does all computation in the browser; nothing is stored
-  or transmitted.
+- **Privacy default:** Private/Deterministic mode does all computation in the browser; no metric data is transmitted automatically.
+  A resumable working draft is stored locally in browser `localStorage` and can be removed explicitly. Server save/PDF remains a separately disclosed explicit action.
 
 ---
 
@@ -494,8 +535,8 @@ card for roughly a week, so an edited `og:image` is not picked up immediately.
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | Blank app / 404 on assets | `dist/` not uploaded to the right root | upload `dist/` contents to app root |
-| **`"An unexpected server error occurred."`** on save/AI | an uncaught PHP exception (most often a **syntax error in the private config**) | open `/api/health.php` — see the next rows |
-| `health.php` shows `config_loaded:false` | private config has a **PHP syntax error** or **does not `return` an array** | read `config_error`, then run `php -l ~/brig_private-config/brig.php` and fix it |
+| **`"An unexpected server error occurred."`** on save/AI | an uncaught PHP exception (most often a **syntax error in the private config**) | query `/api/health.php` with the health-token header — see the next rows |
+| `health.php` shows `config_loaded:false` | private config has a **PHP syntax error** or **does not `return` an array** | read detailed `config_error` using `X-BRIG-Health-Token`, then run `php -l ~/brig_private-config/brig.php` and fix it |
 | `health.php` returns 500 / blank | PHP version / extension | set PHP 8.3+, enable required extensions |
 | AI panel: "backend is not reachable" | `api/llm/providers.php` is erroring — check `/api/health.php` `config_error` | fix config; then confirm `providers_with_keys > 0` |
 | `db_connected:false` | DB creds missing/wrong or DB down | set `db` in private config; check DSN/user/password |
@@ -505,7 +546,7 @@ card for roughly a week, so an edited `og:image` is not picked up immediately.
 | Server PDF returns `text/html` | File_PDF not available | install File_PDF (PEAR) or set `pdf.file_pdf_path` |
 | PDF text shows `?` for accents/dashes | `ext-iconv` disabled | enable `iconv` in cPanel → Select PHP Version |
 | AI panel says unavailable | no provider enabled / key missing | enable a provider with a valid key |
-| AI 401 "Invalid API Key" | key is wrong/expired, belongs to another provider, is wrapped in quotes/spaces, or you edited a config file the app doesn't load | use the real key (Groq `gsk_…`, Gemini `AIza…`, OpenRouter `sk-or-…`); open `/api/health.php` → `config_source` + `providers[].key_shape_ok` |
+| AI 401 "Invalid API Key" | key is wrong/expired, belongs to another provider, is wrapped in quotes/spaces, or you edited a config file the app doesn't load | use the real key (Groq `gsk_…`, Gemini `AIza…`, OpenRouter `sk-or-…`); query detailed health → `config_source` + `providers[].key_shape_ok` |
 | AI 429 `rate_limited_session` | per-session regeneration cap | raise `per_session_ai_regenerations` (default 20) or `php api/tools/reset_ratelimit.php` |
 | AI 429 `rate_limited_ip` / `rate_limited_hour` | per-IP governor | wait, or `php api/tools/reset_ratelimit.php`; tune `governor` |
 | API 404s under a subfolder | stale frontend build or wrong upload root | API URLs are app-relative; rebuild, upload the complete package, and confirm the app root |
@@ -585,15 +626,15 @@ returns `403`. That is deliberate — fail-closed and loud, never silently unpro
 
 ```bash
 # 1. Through Cloudflare — should be 200
-curl -sI https://yourdomain.com/brig/ | head -n 1
+curl -sI https://brig.example.com/ | head -n 1
 
 # 2. Straight to the origin — should be 403
 SECRET="$(cat private-config/cf-origin-secret.txt)"
-curl -skI --resolve yourdomain.com:443:<origin-ip> https://yourdomain.com/brig/ | head -n 1
+curl -skI --resolve brig.example.com:443:<origin-ip> https://brig.example.com/ | head -n 1
 
 # 3. Straight to the origin with the header — should be 200
 curl -skI --resolve yourdomain.com:443:<origin-ip> \
-  -H "X-Origin-Secret: $SECRET" https://yourdomain.com/brig/ | head -n 1
+  -H "X-Origin-Secret: $SECRET" https://brig.example.com/ | head -n 1
 
 # 4. Nothing secret was committed
 git grep -F "$SECRET" || echo "clean: secret not in the repository"

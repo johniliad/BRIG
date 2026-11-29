@@ -60,6 +60,13 @@ describe('evidence eligibility and confidence regressions', () => {
     const result = run([observation!]);
     expect(result.trends[0].persistencePeriods).toBe(2);
   });
+
+  it('formats percentage-point movement with a single pp suffix', () => {
+    const result = run([O('mfa_coverage', 96, 90)]);
+    const headline = result.findings.find((item) => item.metric_key === 'mfa_coverage')?.headline ?? '';
+    expect(headline).toContain('pp');
+    expect(headline).not.toContain('pp pp');
+  });
 });
 
 describe('target range and target value semantics', () => {

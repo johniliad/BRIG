@@ -9,8 +9,8 @@ Options -Indexes
 # hardening — is defined ONCE in the WEB ROOT .htaccess, which Apache applies
 # to /api as a subdirectory. Repeating it here would emit duplicate headers on
 # top of the root's `Header always set` directives. PHP endpoints also send
-# the same headers themselves (api/lib/bootstrap.php) for hosts without
-# mod_headers.
+# the non-CSP security headers themselves (api/lib/bootstrap.php) for hosts
+# without mod_headers.
 # ---------------------------------------------------------------------------
 <IfModule mod_headers.c>
   # Keep internal API responses out of search engine indexes (server-side
@@ -24,7 +24,8 @@ Options -Indexes
 </FilesMatch>
 
 # lib/ files and installed dependencies are includes, not entry points.
-RedirectMatch 404 ^/api/lib(/|$)
-RedirectMatch 404 ^/api/storage(/|$)
-RedirectMatch 404 ^/api/vendor(/|$)
+RedirectMatch 404 /api/lib(/|$)
+RedirectMatch 404 /api/storage(/|$)
+RedirectMatch 404 /api/vendor(/|$)
+RedirectMatch 404 /api/tools(/|$)
 

@@ -31,19 +31,19 @@ BRIG is **deterministic-first and evidence-based**: the same inputs always produ
 2. **Validation.** Data status, required evidence, types, ranges and units are validated before review. Low-quality data requires an explanation; changed context-dependent metrics require context.
 3. **Trend calculation.** Absolute delta, relative percentage delta, and percentage-point delta for percentage metrics — computed per metric against the comparison period.
 4. **Directionality.** `higher_is_better`, `lower_is_better`, `target_range`, `target_value`, `context_dependent`, `not_directional`. There is no blanket "up is good" or "up is bad": an increase in patching coverage is good, an increase in KEV-listed vulnerabilities is bad, and some metrics only make sense against a target.
-5. **Magnitude bands.** Negligible ≤ 2%, minor ≤ 5%, moderate ≤ 15%, significant ≤ 30%, material > 30% (percentage metrics measured in percentage points). Versioned defaults, configurable.
+5. **Magnitude bands.** Negligible ≤ 2%, minor ≤ 5%, moderate ≤ 15%, significant ≤ 30%, material > 30% (percentage metrics measured in percentage points). Versioned engine defaults, not universal industry benchmarks.
 6. **Targets and tolerances.** Targets describe the desired result; tolerances describe an escalation boundary. They can support current-position assessment without comparison data, but cannot create a trajectory claim.
 7. **Cross-metric relationships.** 53 relationship heuristics (e.g. patching coverage vs exploited-vulnerability exposure) used as analytical signals — never as proof of causality.
 8. **Contradiction and nuance detection.** The engine deliberately hunts for patterns where a simplistic conclusion would mislead the board — e.g. availability up while restore-test success is down, or vulnerability volume down while exploited vulnerabilities are up.
 9. **Importance and observed signal.** Methodology v2 separates stable inherent importance from the rule-based observed signal. A current-only value is descriptive; it cannot become a positive/concern finding without comparison, target, tolerance or relationship evidence. A detailed evidence score supports ranking, but labels are primary.
 10. **Confidence.** *Board Narrative Confidence* separately measures current-value completeness, comparison coverage, median history depth, data quality, provenance, relationships and contradictions. With no comparable data, confidence is capped at Low and the report makes no trajectory claim.
-11. **Storyline selection.** 31 story rules with explicit all/any evidence conditions, priority ordering, confidence requirements and counter-signals select one dominant storyline (e.g. *investment without outcome*, *exposure concentration*, *resilience assurance gap*).
-12. **Narrative assembly.** An executive position (application-derived indicator, explicitly not a risk rating) plus headline, executive message, key signals, positive developments, areas of concern, strategic priorities and board actions mapped to four decision categories: *maintain course*, *redirect investment*, *accelerate remediation*, *increase assurance*.
+11. **Storyline selection.** 31 story rules with explicit all/any evidence conditions, priority ordering, evidence-derived confidence labels and counter-signals select one dominant storyline (e.g. *investment without outcome*, *exposure concentration*, *resilience assurance gap*).
+12. **Narrative assembly.** An executive position (application-derived indicator, explicitly not a risk rating) plus headline, executive message, key signals, positive developments, areas of concern, strategic priorities and board actions mapped to nine evidence-derived categories: *maintain course*, *redirect investment*, *accelerate remediation*, *increase assurance*, *reduce exposure*, *investigate data quality*, *review risk appetite*, *request management action* and *monitor*.
 13. **Chart selection.** Charts are chosen deterministically per metric and storyline (bar, line, grouped bar, before/after, target bar) and rendered with Chart.js — the AI layer never produces charts or numbers.
 14. **Challenge the Story.** A deterministic counter-analysis lists what evidence would weaken or change the narrative, so the story survives scrutiny before the board asks.
-15. **Optional AI Executive Writing Layer.** Wording only, never facts: the LLM receives a minimal **ReportFacts** payload (pre-approved numbers and metric keys — never the full library or raw notes), user-entered free text is treated as untrusted data (prompt-injection defence), and the output must pass schema validation, numeric fact-checking against the approved numbers, and a banned-claims filter (e.g. no "industry average", "fully compliant", "we guarantee"). Any failure falls back to the deterministic wording; the user's own edits always win.
+15. **Optional AI Executive Writing Layer.** Wording only, never facts: the provider receives a bounded view of the deterministic evidence (prioritised findings, their relevant metrics/trends/approved display numbers, relationships, contradictions, priorities and actions — never the full library or raw notes). Operational free-text notes are excluded. The output must pass schema validation, numeric fact-checking against the exact deterministic evidence sent to the provider, and a banned-claims filter (e.g. no "industry average", "fully compliant", "we guarantee"). Any failure falls back to the deterministic wording; the user's own edits always win.
 16. **Determinism, tested.** Golden scenarios A–J plus determinism and demo end-to-end tests (`npm test`) pin the engine's behaviour, so methodology changes are intentional and reviewable.
-17. **Privacy by default.** Private/Deterministic mode computes everything in the browser — no metric values are stored or transmitted. Persistence is opt-in and token-secured; the AI layer is opt-in, one-time-token gated and rate-limited server-side.
+17. **Privacy by default.** Private/Deterministic mode computes everything in the browser — no metric values are transmitted automatically. A resumable working draft is stored locally in the browser and can be explicitly removed. Server persistence and server PDF rendering are separately disclosed explicit actions; the AI layer is opt-in, one-time-token gated and rate-limited server-side.
 18. **Honest limitations.** Results depend on user-supplied data quality and completeness; relationships and storylines are heuristics, not proof of causality; no industry benchmarks are invented; BRIG is an analytical and executive-communication aid — not an audit, certification, or legal/regulatory advice, and framework references (NIST, ISO/IEC 27001, CIS) imply no certification or endorsement.
 
 ---
@@ -73,13 +73,14 @@ BRIG is **deterministic-first**: the complete report works with no external AI. 
 | Deterministic chart selection (Chart.js) | ✅ `src/engine/charts.ts`, `src/charts/ChartView.tsx` |
 | One-page HTML report + print / Save-as-PDF | ✅ print stylesheet (`@page A4 landscape`) |
 | Server-side PDF (File_PDF) | ✅ `api/reports/pdf.php` (graceful print-HTML fallback if File_PDF absent) |
-| PowerPoint export (PptxGenJS, in browser) | ✅ `src/services/pptx.ts` (7 slides, speaker notes, footer) |
+| PowerPoint export (PptxGenJS, in browser) | ✅ `src/services/pptx.ts` (multi-slide deck, speaker notes, footer) |
 | JSON export (report model) | ✅ |
 | Opt-in, token-secured saved reports (MySQL) | ✅ `api/reports/` + Save panel + **Open saved** page |
 | Optional AI wording (provider-neutral, one-time-token gated) | ✅ PHP proxy + client; safe fallback |
 | Demo / synthetic data mode | ✅ `src/data/demo.ts` |
 | Methodology + disclaimers + privacy modes | ✅ |
 | PHP API + MySQL schema/seed for cPanel | ✅ `api/`, `database/` |
+| Pure-PHP server deterministic evidence analysis | ✅ `api/analyse.php` + `api/lib/analysis_engine.php` |
 | Golden, evidence-contract and workflow tests | ✅ Vitest suite (`tests/*.test.ts`) |
 
 ---
@@ -106,7 +107,7 @@ php -S 127.0.0.1:8099 -t .
 ```bash
 npm run build        # tsc type-check + Vite production build -> dist/
 npm run typecheck    # type-check only
-npm test             # Vitest golden scenarios (A–J + determinism)
+npm test             # Vitest engine, workflow, security, docs and cross-runtime tests
 npm run build:library   # regenerate src/data/metric-library.json from the compact spec
 npm run export:seed     # regenerate data/*.json + database/seed.sql
 ```
@@ -128,11 +129,11 @@ src/
   services/    llm.ts (API client), pptx.ts (PowerPoint export)
   ui/          shared components
   types.ts     shared domain types (incl. ReportFacts boundary)
-api/           PHP 8 API (health, metrics, rules, llm proxy, reports) + lib/
+api/           PHP 8 API (health, metrics, rules, deterministic analysis, llm proxy, reports) + lib/
 database/      schema.sql + seed.sql (generated)
 data/          JSON copies served by the PHP API (generated)
 scripts/       metric-spec.mjs (library generator), export-seed.mjs
-tests/         engine.test.ts (golden scenarios)
+tests/         Vitest suites plus PHP core/security regression tests
 ```
 
 ---
@@ -146,13 +147,17 @@ Browser (React + TS + Vite)
      -> deterministic charts + narrative + Challenge the Story
      -> HTML / print-PDF / PPTX / JSON
 
-Optional: ReportFacts -> /api/llm/generate.php (PHP proxy)
+Optional integrations:
+  observations -> /api/analyse.php (pure PHP deterministic evidence analysis)
+  ReportFacts -> /api/llm/generate.php (PHP proxy)
      -> provider adapter (Gemini / Groq / Cohere / OpenRouter) -> validated JSON wording
      -> if anything fails: deterministic report remains available
 ```
 
-- **Determinism (R1–R3):** all analysis, charts and slides are produced by pure TypeScript with no
-  LLM. `tests/engine.test.ts` asserts identical `ReportFacts` for identical input.
+- **Determinism (R1–R3):** all interactive analysis, charts and slides are produced by pure TypeScript with no
+  LLM. `tests/engine.test.ts` asserts identical `ReportFacts` for identical input. `api/analyse.php` also provides
+  a pure-PHP server implementation of the deterministic evidence layer for integrations; cross-runtime tests compare
+  its trends, relationships, contradictions, findings, materiality and confidence with the TypeScript engine.
 - **ReportFacts boundary (R9):** only a minimal evidence summary crosses to the LLM — never the full
   metric library (`api/lib/llm_service.php`).
 - **Provider neutrality (R6–R7):** adapters live behind one interface; limits/privacy are config data.
@@ -181,20 +186,20 @@ Optional: ReportFacts -> /api/llm/generate.php (PHP proxy)
 
 ## Privacy & security
 
-- **Private / Deterministic** is the default: all computation is in the browser; nothing is stored or
-  transmitted.
+- **Private / Deterministic** is the default: all computation is in the browser; no metric data is transmitted automatically.
+  A resumable working draft is stored locally in browser `localStorage` and can be removed explicitly. Server save/PDF remains a separately disclosed explicit action.
 - **AI-Assisted** requires explicit opt-in and shows a provider-specific privacy notice before any
-  transmission. Only a minimal `ReportFacts` payload is sent.
+  transmission. Only a bounded deterministic-evidence view derived from `ReportFacts` is sent.
 - **Demo** uses clearly-labelled fictional data.
-- Server-side secrets only: API keys are read from a private config file **outside the web root**
-  (`api/lib/config.php`) and never appear in the frontend bundle.
+- Server-side secrets only: `api/lib/config.php` reads API keys and DB credentials from a private config
+  file **outside the web root** (or approved environment variables); secrets never appear in the frontend bundle.
 - Public AI governor: per-IP/minute, per-IP/hour, per-session and global daily limits
   (`api/lib/ratelimit.php`), with atomic locked counters. JSON endpoints also enforce
   application-level request-body limits.
 - `.htaccess` sets security headers, disables directory listing and blocks `/data`, `/database`,
   `/scripts`, `/tests`, dotfiles, and `*.sql`/`*.example.php`.
-- The PHP proxy separates trusted instructions, trusted `ReportFacts`, and untrusted user notes;
-  output is schema- and fact-validated (numbers must match approved numbers; banned claims rejected).
+- The PHP proxy separates trusted instructions from the bounded approved evidence payload; operational
+  free-text notes are not sent to the provider. Output is schema- and fact-validated (numbers must match the deterministic evidence sent to the provider; banned claims rejected).
 
 ---
 
@@ -202,11 +207,11 @@ Optional: ReportFacts -> /api/llm/generate.php (PHP proxy)
 
 > Full, step-by-step instructions (File_PDF, MySQL, private config, HTTPS, troubleshooting): **`docs/deployment.md`**.
 
-The production server needs **Apache + PHP 8.3+ + MySQL** — **no Node.js runtime**.
+The production server needs **Apache + PHP 8.3+** — **no Node.js runtime**. MySQL is optional and only needed for DB-backed knowledge base or saved-report persistence.
 
 1. `npm run build` locally to produce `dist/` plus the generated `dist/.htaccess` (it carries the
    Cloudflare origin secret — see `docs/deployment.md` §15).
-2. Upload the **contents** of `dist/` to the application web root (e.g. `public_html/brig/`).
+2. Upload the **contents** of `dist/` to the document root of the site or subdomain (for example, `public_html/brig/` may be the filesystem document root).
 3. Upload the `api/` folder and the `data/` folder (JSON copies). Keep the PHP files as-is.
 4. *(Optional DB)* In phpMyAdmin: import `database/schema.sql`, then `database/seed.sql`.
 5. Copy `private-config.example.php` to a location **outside** the web root (e.g.
@@ -218,8 +223,9 @@ The production server needs **Apache + PHP 8.3+ + MySQL** — **no Node.js runti
 7. Smoke-test: `GET /api/health.php`, then open the site. The app works even if the DB is not set up
    (the metric knowledge base is read from `data/metric-library.json`).
 
-> The deterministic analysis runs entirely in the browser, so the core product does not depend on the
-> database. MySQL powers the optional knowledge base and saved-report persistence.
+> The interactive deterministic analysis runs in the browser, so the core product does not depend on the
+> database or PHP API. A pure-PHP `/api/analyse.php` evidence-analysis endpoint is also available for integrations.
+> MySQL powers the optional DB-backed knowledge base and saved-report persistence.
 
 ## Workflow conveniences
 
@@ -228,7 +234,7 @@ The production server needs **Apache + PHP 8.3+ + MySQL** — **no Node.js runti
   methodology notes.
 - The entry and review stages expose completeness/data-quality warnings; narrative edits are used by
   every export and by optional server persistence.
-- Hash-based routes work from both a domain root and a subfolder deployment without extra rewrites.
+- Hash-based routes avoid most server rewrite complexity; the deployment itself must still sit at the document root described in `docs/deployment.md`.
 
 ## AI provider configuration (optional)
 
@@ -236,7 +242,7 @@ Providers are **data, not code**. Enable one in your private config:
 
 ```php
 'providers' => [
-  'groq' => ['enabled' => true, 'api_key' => 'xxxx', 'model' => 'llama-3.1-8b-instant'],
+  'groq' => ['enabled' => true, 'api_key' => 'xxxx', 'model' => 'openai/gpt-oss-20b'],
   // OpenRouter (OpenAI-compatible router; any model id)
   'openrouter' => ['enabled' => true, 'api_key' => 'sk-or-v1-...', 'model' => 'openai/gpt-4o-mini'],
 ],
@@ -263,10 +269,10 @@ inferred relationships are analytical signals, not proof of causality.
 
 ## Known limitations (v1)
 
-- The deterministic engine runs client-side (by design). The PHP `/api/metrics` and rule endpoints
-  expose the shared knowledge base for future server-side or integration use.
+- The interactive deterministic engine runs client-side (by design). `/api/analyse.php` mirrors the deterministic
+  evidence layer in pure PHP for server-side integrations; storyline selection, charting and report presentation remain client-side. The PHP `/api/metrics.php` and rule endpoints expose the shared knowledge base.
 - Report persistence (`/api/reports/save.php`) is **opt-in** and token-secured with expiry; it is off
-  unless a database is configured. The default workflow persists nothing.
+  unless a database is configured. The default workflow stores only the local browser draft described above.
 - PDF is produced two ways: the browser's print dialog ("Print / Save as PDF") with an A4-landscape
   stylesheet, or server-side via **File_PDF** when installed (drawn programmatically from the report
   model; falls back to a print-ready HTML page otherwise).
@@ -290,7 +296,11 @@ release — see `docs/deployment.md` §16.
 |--------|---------|
 | `npm run dev` | Vite dev server |
 | `npm run build` | Type-check + production build to `dist/` |
-| `npm test` | Vitest golden scenarios |
+| `npm test` | Vitest engine, workflow, security, documentation-consistency and cross-runtime tests |
+| `npm run typecheck` | TypeScript type-check without emitting build artifacts |
+| `npm run test:php:core` | PHP validation, AI payload, persistence, rate-limit and analysis-engine tests |
+| `npm run test:php:syntax` | Lint every PHP file for syntax errors |
+| `npm run check:secrets` | Scan tracked files for accidentally committed secret patterns |
 | `npm run build:library` | Regenerate `src/data/metric-library.json` |
 | `npm run export:seed` | Regenerate `data/*.json` + `database/seed.sql` |
 | `npm run secret:new` | Generate a Cloudflare origin-lock secret |

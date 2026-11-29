@@ -23,7 +23,7 @@ if (!is_array($facts)) {
 // If no provider specified, choose the first enabled one server-side.
 if ($providerKey === '') {
     foreach (brig_config()['providers'] as $key => $p) {
-        if (($p['api_key'] ?? '') !== '') {
+        if (is_array($p) && brig_provider_is_enabled($p)) {
             $providerKey = $key;
             break;
         }
@@ -45,6 +45,11 @@ header('X-BRIG-Provider-Used: ' . $providerKey);
 $audience = isset($body['audience']) ? (string) $body['audience'] : 'general_board';
 $style = isset($body['style']) ? (string) $body['style'] : 'strategic';
 $language = isset($body['language']) ? (string) $body['language'] : 'en';
+$allowedAudiences = ['general_board', 'audit_committee', 'risk_committee', 'ceo_exec', 'cfo', 'technology_committee'];
+$allowedStyles = ['concise', 'strategic', 'analytical', 'reassuring', 'candid'];
+if (!in_array($audience, $allowedAudiences, true) || !in_array($style, $allowedStyles, true) || $language !== 'en') {
+    brig_error('Unsupported narrative option.', 400, 'invalid_narrative_option');
+}
 // Per-session regeneration limiting MUST key on the AI session (one per redeemed
 // token). Keying on the client IP lumps every user behind a NAT/proxy into one
 // bucket and exhausts the allowance quickly.

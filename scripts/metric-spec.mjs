@@ -502,7 +502,7 @@ add('risk_acceptance_count', 'Risk-acceptance count', 'governance_risk_assurance
 add('control_testing_pass_rate', 'Control-testing pass rate', 'governance_risk_assurance', 'percent', 'percentage', 'higher_is_better', 5, 4, 4,
   'Proportion of tested controls that passed.',
   'A core assurance signal of whether controls are operating effectively.',
-  ['audit_findings', 'assurance_coverage', 'residual_risk_score'], ['assurance', 'controls'], true);
+  ['open_high_risk_findings', 'assurance_coverage', 'residual_risk_score'], ['assurance', 'controls'], true);
 add('assurance_coverage', 'Security-assurance coverage', 'governance_risk_assurance', 'percent', 'percentage', 'higher_is_better', 4, 3, 4,
   'Proportion of the control environment covered by independent assurance.',
   'Indicates how much of the control environment has been independently validated.',
@@ -634,6 +634,11 @@ const metrics = ROWS.map(buildDefinition);
 for (const m of metrics) {
   if (seen.has(m.metric_key)) throw new Error(`Duplicate metric_key: ${m.metric_key}`);
   seen.add(m.metric_key);
+}
+for (const m of metrics) {
+  for (const related of m.related_metrics) {
+    if (!seen.has(related)) throw new Error(`Metric ${m.metric_key} references unknown related metric: ${related}`);
+  }
 }
 
 const out = {

@@ -48,20 +48,33 @@ if ($configLoaded && is_array($cfg['providers'] ?? null)) {
     }
 }
 
-brig_respond([
+$healthToken = $configLoaded
+    ? trim((string) ($cfg['app']['health_token'] ?? ''))
+    : trim((string) (getenv('BRIG_HEALTH_TOKEN') ?: ''));
+$suppliedToken = (string) ($_SERVER['HTTP_X_BRIG_HEALTH_TOKEN'] ?? '');
+$detailed = $healthToken !== '' && $suppliedToken !== '' && hash_equals($healthToken, $suppliedToken);
+
+$response = [
     'ok' => true,
     'application' => 'CISO Board Reporting Intelligence Generator',
     'time' => gmdate('c'),
-    'php' => PHP_VERSION,
-    // Diagnostics (no secrets): whether the private config loaded, and why not.
     'config_present' => $configPath !== null,
     'config_loaded' => $configLoaded,
-    'config_source' => brig_config_source(),
-    'config_error' => $configError,
-    'db_configured' => $configLoaded && !empty($cfg['db']['dsn'] ?? null),
     'db_connected' => $db !== null,
-    'providers_with_keys' => $providersWithKeys,
-    'providers' => $providerDiagnostics,
     'metric_library_present' => is_file(brig_data_path('metric-library.json')),
-]);
+    'detail' => $detailed ? 'included' : 'requires_health_token',
+];
+
+if ($detailed) {
+    $response = array_merge($response, [
+        'php' => PHP_VERSION,
+        'config_source' => brig_config_source(),
+        'config_error' => $configError,
+        'db_configured' => $configLoaded && !empty($cfg['db']['dsn'] ?? null),
+        'providers_with_keys' => $providersWithKeys,
+        'providers' => $providerDiagnostics,
+    ]);
+}
+
+brig_respond($response);
 

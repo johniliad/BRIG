@@ -10,14 +10,20 @@ require_once __DIR__ . '/bootstrap.php';
  * (R7), never hard-coded assumptions.
  */
 
+/** True when the operator has both enabled the provider and configured a key. */
+function brig_provider_is_enabled(array $provider): bool
+{
+    return ($provider['enabled'] ?? true) !== false && trim((string) ($provider['api_key'] ?? '')) !== '';
+}
+
 /** Public-safe provider metadata for GET /api/llm/providers.php. */
 function brig_providers_public(): array
 {
     $providers = brig_config()['providers'];
     $out = [];
     foreach ($providers as $key => $p) {
-        // A provider is usable when an API key is present (key presence is the switch).
-        $hasKey = (string) ($p['api_key'] ?? '') !== '';
+        $hasKey = trim((string) ($p['api_key'] ?? '')) !== '';
+        $enabled = brig_provider_is_enabled($p);
         $out[] = [
             'provider_key' => $key,
             'provider_name' => brig_provider_name($key),
@@ -26,8 +32,8 @@ function brig_providers_public(): array
             'privacy_summary' => (string) ($p['privacy_summary'] ?? ''),
             'policy_url' => (string) ($p['policy_url'] ?? ''),
             'has_key' => $hasKey,
-            'enabled' => $hasKey,
-            'active_for_public_demo' => $hasKey,
+            'enabled' => $enabled,
+            'active_for_public_demo' => $enabled,
         ];
     }
     return $out;
@@ -159,6 +165,9 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
     if ($cfg === null) {
         return ['status' => 400, 'text' => null, 'retry_after' => null, 'error' => 'Unknown provider'];
     }
+    if (($cfg['enabled'] ?? true) === false) {
+        return ['status' => 503, 'text' => null, 'retry_after' => null, 'error' => 'Provider disabled'];
+    }
     $apiKey = trim((string) ($cfg['api_key'] ?? ''));
     if ($apiKey === '') {
         return ['status' => 503, 'text' => null, 'retry_after' => null, 'error' => 'Provider not configured'];
@@ -172,6 +181,7 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
     }
     $model = (string) $cfg['model'];
     $timeout = (int) ($cfg['timeout'] ?? 30);
+    $maxOutputTokens = (int) ($cfg['max_output_tokens'] ?? (brig_config()['governor']['max_output_tokens'] ?? 0));
 
     if ($key === 'gemini') {
         $url = rtrim((string) $cfg['endpoint'], '/') . '/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
@@ -180,6 +190,9 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
             'contents' => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
             'generationConfig' => ['responseMimeType' => 'application/json', 'temperature' => 0.2],
         ];
+        if ($maxOutputTokens > 0) {
+            $body['generationConfig']['maxOutputTokens'] = $maxOutputTokens;
+        }
         $res = brig_http_json($url, ['Content-Type: application/json'], $body, $timeout);
         $text = $res['body']['candidates'][0]['content']['parts'][0]['text'] ?? null;
         return ['status' => $res['status'], 'text' => $text, 'retry_after' => $res['retry_after'], 'error' => $res['error'], 'detail' => $res['detail'] ?? null];
@@ -196,6 +209,9 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
                 ['role' => 'user', 'content' => $userPrompt],
             ],
         ];
+        if ($maxOutputTokens > 0) {
+            $body['max_tokens'] = $maxOutputTokens;
+        }
         $res = brig_http_json($url, ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $body, $timeout);
         $text = $res['body']['choices'][0]['message']['content'] ?? null;
         return ['status' => $res['status'], 'text' => $text, 'retry_after' => $res['retry_after'], 'error' => $res['error'], 'detail' => $res['detail'] ?? null];
@@ -212,6 +228,9 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
                 ['role' => 'user', 'content' => $userPrompt],
             ],
         ];
+        if ($maxOutputTokens > 0) {
+            $body['max_tokens'] = $maxOutputTokens;
+        }
         $headers = [
             'Content-Type: application/json',
             'Authorization: Bearer ' . $apiKey,
@@ -234,6 +253,9 @@ function brig_call_provider(string $key, string $systemPrompt, string $userPromp
                 ['role' => 'user', 'content' => $userPrompt],
             ],
         ];
+        if ($maxOutputTokens > 0) {
+            $body['max_tokens'] = $maxOutputTokens;
+        }
         $res = brig_http_json($url, ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $body, $timeout);
         $text = $res['body']['message']['content'][0]['text'] ?? null;
         return ['status' => $res['status'], 'text' => $text, 'retry_after' => $res['retry_after'], 'error' => $res['error'], 'detail' => $res['detail'] ?? null];

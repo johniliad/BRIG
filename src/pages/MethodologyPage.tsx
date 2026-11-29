@@ -45,8 +45,8 @@ export function MethodologyPage() {
         </p>
         <p>
           Each library entry records its unit, data type, and directionality — whether higher is better, lower
-          is better, a target range applies, or the interpretation is context-dependent. This metadata is what
-          prevents the common error of treating every increase as an improvement.
+          is better, or the interpretation is context-dependent; the schema also supports governed target definitions.
+          This metadata is what prevents the common error of treating every increase as an improvement.
         </p>
       </SectionCard>
 
@@ -103,9 +103,9 @@ export function MethodologyPage() {
 
       <SectionCard title="7. Board Narrative Confidence">
         <p>
-          Confidence is derived from the quality of the evidence, not from any model's probability: data
-          completeness, the share of metrics with a comparison period, relationship support and the number of
-          unresolved contradictions. It is reported together with its drivers (for example, “two comparable
+          Confidence is derived from the quality of the evidence, not from any model's probability: current-value
+          completeness, comparison coverage, median history depth, data quality, core provenance, relationship
+          support and the number of unresolved contradictions. It is reported together with its drivers (for example, “two comparable
           periods and no external benchmark”) so the Board can judge whether the evidence is sufficient for the
           decision at hand.
         </p>
@@ -124,9 +124,9 @@ export function MethodologyPage() {
       <SectionCard title="9. Challenge the Story">
         <p>
           Before a conclusion is presented, the engine runs a deliberate counter-check: it lists the strongest
-          counter-signals, flags conclusions that are only weakly supported, and softens language where the
-          evidence is thin. The aim is to prevent overconfidence and to give the Board a balanced view of what
-          the data does and does not show.
+          counter-signals, flags conclusions that are only weakly supported, and recommends when the conclusion
+          should be softened or segmented. The existence of balancing evidence is reflected in the narrative. The
+          aim is to prevent overconfidence and to give the Board a balanced view of what the data does and does not show.
         </p>
       </SectionCard>
 
@@ -151,20 +151,21 @@ export function MethodologyPage() {
 
       <SectionCard title="12. Optional AI writing layer">
         <p>
-          AI is an optional <em>Executive Writing Layer</em>. It receives only a minimal, pre-approved
-          ReportFacts summary — never the full metric library — and may only improve wording, tone and
-          concision. Its output is schema-validated and fact-checked against the approved numbers, and any
-          failure causes an automatic fallback to the deterministic text. The underlying figures, charts and
-          findings are never changed by AI.
+          AI is an optional <em>Executive Writing Layer</em>. It receives only a bounded deterministic-evidence
+          view derived from ReportFacts — never the full metric library — and may only improve wording, tone and
+          concision. Its output is schema-validated and numeric claims are checked against the exact deterministic
+          evidence sent to the provider, and any failure causes an automatic fallback to the deterministic text.
+          The underlying figures, charts and findings are never changed by AI.
         </p>
       </SectionCard>
 
       <SectionCard title="13. Privacy and persistence">
         <p>
-          In Private / Deterministic mode all processing happens in the browser and no metric values are stored
-          or transmitted. External AI is used only with explicit opt-in, after a provider-specific privacy
-          notice, and only the minimal ReportFacts payload is sent. Saving a report to the server is opt-in and
-          token-secured; the deterministic report never requires it.
+          In Private / Deterministic mode all interactive processing happens in the browser and no metric values are
+          transmitted automatically. A resumable working draft is stored locally in the browser and can be removed explicitly.
+          External AI is used only with explicit opt-in, after a provider-specific privacy notice, and only the
+          bounded deterministic-evidence payload is sent. Saving a report to the server or rendering a Server PDF
+          is a separately disclosed explicit action; the deterministic report never requires either.
         </p>
       </SectionCard>
 

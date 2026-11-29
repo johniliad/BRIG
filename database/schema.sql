@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS application_settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS saved_reports (
-  id CHAR(36) PRIMARY KEY,
+  id CHAR(32) PRIMARY KEY,
   organisation_label VARCHAR(200) NULL,
   reporting_period VARCHAR(80) NULL,
   audience VARCHAR(40) NULL,
@@ -148,7 +148,7 @@ CREATE TABLE IF NOT EXISTS saved_reports (
 
 CREATE TABLE IF NOT EXISTS report_versions (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  saved_report_id CHAR(36) NOT NULL,
+  saved_report_id CHAR(32) NOT NULL,
   version_number INT NOT NULL,
   methodology_version VARCHAR(16) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

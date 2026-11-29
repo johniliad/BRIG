@@ -74,7 +74,7 @@ RewriteCond %{REQUEST_URI} ^/(403|404|500)\.html$
 RewriteRule ^ - [L]
 
 # 3) Deny every request that does not carry the exact secret.
-RewriteCond %{HTTP:X-Origin-Secret} !^XXX$
+RewriteCond %{HTTP:X-Origin-Secret} !^__BRIG_CF_ORIGIN_SECRET__$
 RewriteRule ^ - [F,L]
 
 # 4) Force HTTPS — AFTER the origin lock (CR1: the lock precedes every other
@@ -91,10 +91,10 @@ RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 
-# 5) The application publishes exactly one real URL besides "/": the About view,
-#    pushed with history.pushState. Serve index.html for it so a reload or a
-#    bookmark works instead of dropping the visitor on the 404 page. Any other
-#    unknown path still gets the branded 404.
+# 5) /about is a compatibility entry path for the About view. In-app navigation
+#    is hash-based (for example /#/about), so no other rewrite is needed; this
+#    rule only lets a direct /about reload or bookmark receive index.html. Any
+#    other unknown path still gets the branded 404.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^about/?$ index.html [L]
@@ -104,8 +104,9 @@ RewriteRule ^about/?$ index.html [L]
 # response: static assets, the SPA, API JSON and the branded error documents
 # (ZAP: HSTS not set/disabled, X-Content-Type-Options missing, CSP not set,
 # CSP without fallback, missing anti-clickjacking header). PHP endpoints send
-# the same set from api/lib/bootstrap.php as a fallback for hosts without
-# mod_headers; identical values, so the duplication is harmless.
+# the non-CSP security headers from api/lib/bootstrap.php as a fallback for
+# hosts without mod_headers; the CSP remains owned by this file because only
+# the build can render its exact style hashes.
 # ---------------------------------------------------------------------------
 <IfModule mod_headers.c>
   # HSTS — one year, all subdomains. Cloudflare passes it through to the
@@ -114,6 +115,9 @@ RewriteRule ^about/?$ index.html [L]
 
   # X-Content-Type-Options.
   Header always set X-Content-Type-Options "nosniff"
+
+  # Do not leak referring URLs from application or API responses.
+  Header always set Referrer-Policy "no-referrer"
 
   # Anti-clickjacking — X-Frame-Options for older browsers, frame-ancestors
   # ('none') in the CSP below for modern ones.
@@ -159,6 +163,14 @@ RedirectMatch 404 ^/(database|data|scripts|tests|private-config)(/|$)
 # .env-style files may carry credentials. Safe for certificate validation — the
 # ACME/DCV response files under /.well-known/ do not start with a dot.
 <FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# Database dumps and example private-configuration files are deployment/build
+# inputs, never public documents. In particular private-config.example.php sits
+# in the repository root and must not be executable/downloadable if accidentally
+# uploaded with the application.
+<FilesMatch "\.(sql|example\.php)$">
   Require all denied
 </FilesMatch>
 

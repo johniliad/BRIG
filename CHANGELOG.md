@@ -1,5 +1,58 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Implemented `POST /api/analyse.php` as a pure-PHP deterministic evidence-analysis endpoint. It validates strict observation input and computes trends, relationships, contradictions, findings, materiality, confidence, approved display numbers and provenance without Node.js, AI calls or persistence.
+- Added cross-runtime regression coverage comparing the PHP evidence layer with the TypeScript engine over the complete demo fixture.
+- Added documentation-consistency regression tests covering knowledge-base counts, deployment-package documentation, AI evidence-boundary wording, legal links, `/about` routing and sitemap freshness.
+- Added server-side report-model validation, stricter AI evidence-boundary validation, provider governance enforcement, health-detail token protection, Cloudflare origin-lock packaging checks, CI quality gates and additional secret/request-limit regression coverage.
+- Browser draft autosave/restore, CSV metric import/export, provenance capture, completeness summaries,
+  grouped data entry, deep-linkable hash routes, an application error boundary and richer export status.
+- Editable Board-report narrative sections whose wording is consistently used by JSON, PDF, PPTX and
+  saved-report persistence.
+- Application-level JSON request limits, AI token-store cleanup tooling and regression tests for API
+  contracts, concurrent rate counters, cleanup behavior and workflow services.
+- Explicit metric data status, conditional analytical requirements, comparison-missing reasons, two-sided
+  target/tolerance support and evidence-aware regression tests.
+
+### Fixed
+- Corrected documentation and in-app privacy wording: deterministic analysis transmits no metric data automatically, while a resumable working draft is stored locally in browser storage and can be removed explicitly; explicit server save/PDF actions are disclosed separately.
+- Corrected documentation for the server analysis endpoint, PHP extension requirements, deployment artifact contents, AI free-text handling, numeric-output validation wording, error-page licence links, domain-root deployment constraints, local-browser draft persistence, requirements/plan implementation status, and LLM-caching status.
+- Selecting the first metric no longer triggers the application error boundary. The local-draft timestamp formatter
+  used an invalid `Intl.DateTimeFormat` option combination (`dateStyle`/`timeStyle` with `timeZoneName`). Timestamp
+  formatting now uses compatible explicit fields and fails safely to ISO output.
+- Reloading or bookmarking `/about` now resolves to the About view when the deployment rewrite serves `index.html`; other application routes remain hash-based.
+
+### Changed
+- Saved-report retrieval now accepts credentials in a JSON `POST` body instead of URL query parameters.
+- File-based rate-limit counters now use a single locked read-modify-write transaction.
+- Expired saved reports are physically deleted during save/open traffic; expired AI sessions and retired
+  token-batch markers are cleaned up safely.
+- PPTX generation is lazy-loaded and export filenames follow `CISO_Board_Report_<period>.<ext>`.
+- Analytical methodology is now version 2.0.0: stable inherent importance, rule-based observed signal strength
+  and evidence confidence are separate. Missing evidence contributes zero; current-only metrics remain
+  descriptive and cannot become positive/concern findings.
+- Confidence now measures completeness over all selected applicable metrics, comparison coverage, median
+  history depth, data quality and provenance. Demo history no longer structurally duplicates the previous period.
+- Profile and entry fields now state whether they affect findings, confidence, formatting, narrative framing or
+  report metadata. Required analytical fields block review until resolved.
+- The reporting-period label remains mandatory, while the comparison-period label is required only when comparison
+  values are supplied; current-position-only reports no longer display a fictional previous period.
+- Optional earlier history and sourced benchmark context are now available in the UI and CSV. History affects
+  persistence/confidence; benchmark context is explicitly non-analytical in methodology 2.0.
+- Saved reports and JSON exports now carry schema/application versions and compatible older reports are normalized
+  before display. AI-reworded Board actions retain deterministic category, rationale, priority and metric mapping.
+- Confidence de-duplicates overlapping relationship support by metric pair; storyline ties use supporting evidence
+  strength after governed rule priority. Descriptive current-only values remain visible as KPI tiles without being
+  promoted into findings.
+- Bumped the visible client build identifier to `2026-11-29.2`.
+
+### Security / operations
+- Confirmed the repository-root `brig.php` is not a supported config location and is not needed. Use
+  `BRIG_CONFIG_PATH`, `~/brig_private-config/brig.php`, or `private-config/brig.php` instead.
+- Root `.htaccess` now also denies direct access to SQL dumps and example private-configuration files if they are accidentally uploaded, and sets `Referrer-Policy: no-referrer` consistently with the documented header set.
+
 ## 2026-11-26 — LinkedIn-ready social card
 
 - Added `public/img/brig-preview-linkedin.jpg`, a **1200 × 627 px (1.91:1)** social card generated by
@@ -27,50 +80,6 @@
 - Added the required fictional business context to the context-dependent cyber-budget demo metric.
 - Added a regression test requiring every bundled demo observation to pass the same mandatory validation used by the manual workflow.
 - Bumped the visible client build identifier to `2026-11-21.2`.
-
-## Unreleased
-
-### Fixed
-- Selecting the first metric no longer triggers the application error boundary. The local-draft timestamp formatter
-  used an invalid `Intl.DateTimeFormat` option combination (`dateStyle`/`timeStyle` with `timeZoneName`). Timestamp
-  formatting now uses compatible explicit fields and fails safely to ISO output.
-
-### Added
-- Browser draft autosave/restore, CSV metric import/export, provenance capture, completeness summaries,
-  grouped data entry, deep-linkable hash routes, an application error boundary and richer export status.
-- Editable Board-report narrative sections whose wording is consistently used by JSON, PDF, PPTX and
-  saved-report persistence.
-- Application-level JSON request limits, AI token-store cleanup tooling and regression tests for API
-  contracts, concurrent rate counters, cleanup behavior and workflow services.
-- Explicit metric data status, conditional analytical requirements, comparison-missing reasons, two-sided
-  target/tolerance support and evidence-aware regression tests.
-
-### Changed
-- Saved-report retrieval now accepts credentials in a JSON `POST` body instead of URL query parameters.
-- File-based rate-limit counters now use a single locked read-modify-write transaction.
-- Expired saved reports are physically deleted during save/open traffic; expired AI sessions and retired
-  token-batch markers are cleaned up safely.
-- PPTX generation is lazy-loaded and export filenames follow `CISO_Board_Report_<period>.<ext>`.
-- Analytical methodology is now version 2.0.0: stable inherent importance, rule-based observed signal strength
-  and evidence confidence are separate. Missing evidence contributes zero; current-only metrics remain
-  descriptive and cannot become positive/concern findings.
-- Confidence now measures completeness over all selected applicable metrics, comparison coverage, median
-  history depth, data quality and provenance. Demo history no longer structurally duplicates the previous period.
-- Profile and entry fields now state whether they affect findings, confidence, formatting, narrative framing or
-  report metadata. Required analytical fields block review until resolved.
-- The reporting-period label remains mandatory, while the comparison-period label is required only when comparison
-  values are supplied; current-position-only reports no longer display a fictional previous period.
-- Optional earlier history and sourced benchmark context are now available in the UI and CSV. History affects
-  persistence/confidence; benchmark context is explicitly non-analytical in methodology 2.0.
-- Saved reports and JSON exports now carry schema/application versions and compatible older reports are normalized
-  before display. AI-reworded Board actions retain deterministic category, rationale, priority and metric mapping.
-- Confidence de-duplicates overlapping relationship support by metric pair; storyline ties use supporting evidence
-  strength after governed rule priority. Descriptive current-only values remain visible as KPI tiles without being
-  promoted into findings.
-
-### Security / operations
-- Confirmed the repository-root `brig.php` is not a supported config location and is not needed. Use
-  `BRIG_CONFIG_PATH`, `~/brig_private-config/brig.php`, or `private-config/brig.php` instead.
 
 All notable changes to BRIG — CISO Board Reporting Intelligence Generator.
 

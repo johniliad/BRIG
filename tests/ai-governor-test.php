@@ -11,7 +11,7 @@ return [
         'max_output_tokens' => 2000,
     ],
     'providers' => [
-        'gemini' => ['api_key' => 'g-fake', 'model' => 'gemini-1.5-flash', 'endpoint' => 'http://127.0.0.1:9/nope'],
-        'groq' => ['api_key' => 'q-fake', 'model' => 'llama-3.1-8b-instant', 'endpoint' => 'http://127.0.0.1:8089'],
+        'gemini' => ['api_key' => 'g-fake', 'model' => 'gemini-3.8-flash', 'endpoint' => 'http://127.0.0.1:9/nope'],
+        'groq' => ['api_key' => 'q-fake', 'model' => 'openai/gpt-oss-20b', 'endpoint' => 'http://127.0.0.1:8089'],
     ],
 ];

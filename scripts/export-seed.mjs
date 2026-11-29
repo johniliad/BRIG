@@ -35,6 +35,33 @@ const RELATIONSHIP_RULES = relMod.RELATIONSHIP_RULES;
 const storyMod = await loadTs('src/engine/storyline.ts');
 const STORY_RULES = storyMod.STORY_RULES;
 
+// Fail generation if any knowledge-base edge points at a metric that does not
+// exist. These JSON/SQL artefacts are operational inputs, so dangling references
+// must be caught here rather than after deployment.
+const metricKeys = new Set(metrics.map((m) => m.metric_key));
+const consistencyErrors = [];
+for (const metric of metrics) {
+  for (const related of metric.related_metrics ?? []) {
+    if (!metricKeys.has(related)) consistencyErrors.push(`metric ${metric.metric_key} references unknown related metric ${related}`);
+  }
+}
+for (const rule of RELATIONSHIP_RULES) {
+  for (const key of [rule.metricA, rule.metricB]) {
+    if (!metricKeys.has(key)) consistencyErrors.push(`relationship ${rule.rule_key} references unknown metric ${key}`);
+  }
+}
+for (const rule of STORY_RULES) {
+  for (const condition of [...(rule.all ?? []), ...(rule.any ?? [])]) {
+    if (!metricKeys.has(condition.m)) consistencyErrors.push(`story rule ${rule.rule_key} references unknown metric ${condition.m}`);
+  }
+  for (const key of rule.counterSignals ?? []) {
+    if (!metricKeys.has(key)) consistencyErrors.push(`story rule ${rule.rule_key} references unknown counter-signal metric ${key}`);
+  }
+}
+if (consistencyErrors.length) {
+  throw new Error(`Knowledge-base consistency check failed:\n${consistencyErrors.join('\n')}`);
+}
+
 mkdirSync(resolve(ROOT, 'data'), { recursive: true });
 writeFileSync(resolve(ROOT, 'data/metric-library.json'), JSON.stringify(libraryFile, null, 2) + '\n');
 writeFileSync(
@@ -88,9 +115,9 @@ L.push(storyRows.join(',\n') + ';');
 L.push('');
 
 L.push("INSERT INTO llm_provider_config (provider_key, provider_name, model_id, endpoint, enabled, active_for_public_demo, privacy_class, data_retention_summary, training_use_summary, provider_policy_url, current_limits_note, timeout_seconds, max_retries) VALUES");
-L.push("('gemini', 'Google Gemini', 'gemini-1.5-flash', 'https://generativelanguage.googleapis.com/v1beta', 0, 0, 'third_party_training_use_possible', 'Free-tier content may be used to improve Google products.', 'Free-tier content may be used to improve products. Verify current terms.', 'https://ai.google.dev/gemini-api/docs/pricing', 'Limits and availability vary; verify current documentation.', 30, 2),");
-L.push("('groq', 'Groq', 'llama-3.1-8b-instant', 'https://api.groq.com/openai/v1', 0, 0, 'third_party_no_training_claim', 'Inference data not retained by default (limited retention for reliability/abuse).', 'No training on customer data by default. Verify current terms.', 'https://console.groq.com/docs/your-data', 'Rate limits vary by model; verify current documentation.', 30, 2),");
-L.push("('cohere', 'Cohere', 'command-r', 'https://api.cohere.com/v2', 0, 0, 'third_party_no_training_claim', 'Trial keys have usage limitations.', 'Verify current data-use terms.', 'https://docs.cohere.com/v1/docs/rate-limits', 'Trial keys limited; verify current documentation.', 30, 2),");
+L.push("('gemini', 'Google Gemini', 'gemini-3.8-flash', 'https://generativelanguage.googleapis.com/v1beta', 0, 0, 'third_party_training_use_possible', 'Free-tier content may be used to improve Google products.', 'Free-tier content may be used to improve products. Verify current terms.', 'https://ai.google.dev/gemini-api/docs/pricing', 'Limits and availability vary; verify current documentation.', 30, 2),");
+L.push("('groq', 'Groq', 'openai/gpt-oss-20b', 'https://api.groq.com/openai/v1', 0, 0, 'third_party_no_training_claim', 'Inference data not retained by default (limited retention for reliability/abuse).', 'No training on customer data by default. Verify current terms.', 'https://console.groq.com/docs/your-data', 'Rate limits vary by model; verify current documentation.', 30, 2),");
+L.push("('cohere', 'Cohere', 'command-a-03-2025', 'https://api.cohere.com/v2', 0, 0, 'third_party_no_training_claim', 'Trial keys have usage limitations.', 'Verify current data-use terms.', 'https://docs.cohere.com/v1/docs/rate-limits', 'Trial keys limited; verify current documentation.', 30, 2),");
 L.push("('openrouter', 'OpenRouter', 'openai/gpt-4o-mini', 'https://openrouter.ai/api/v1', 0, 0, 'third_party_routing_possible', 'Routing depends on the downstream model provider.', 'Depends on the downstream provider; verify current terms.', 'https://openrouter.ai/privacy', 'Rate limits depend on the selected model and account.', 30, 2);");
 L.push('');
 

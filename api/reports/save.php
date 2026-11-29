@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/data.php';
 require_once __DIR__ . '/../lib/ratelimit.php';
+require_once __DIR__ . '/../lib/report_model.php';
 
 brig_apply_headers();
 brig_require_method('POST');
@@ -13,14 +14,18 @@ if ($pdo === null) {
 }
 
 // Anti-abuse: limit how many reports a single IP can persist per hour.
-if (!brig_counter_hit('save:' . brig_client_ip(), 30, 3600)) {
+if (!brig_counter_hit('save:' . brig_client_ip(), (int) (brig_config()['governor']['report_saves_per_ip_per_hour'] ?? 30), 3600)) {
     brig_error('Save limit reached for this hour. Please try again later.', 429, 'save_rate_limited');
 }
 
-$body = brig_read_json_input(brig_request_limit('report', 2097152));
+$body = brig_read_json_input(brig_request_limit('report', 1048576));
 $model = $body['model'] ?? null;
-if (!is_array($model) || !isset($model['narrative']) || !isset($model['facts'])) {
-    brig_error('A valid report model (with narrative and facts) is required.', 400, 'invalid_model');
+if (!is_array($model)) {
+    brig_error('A valid report model is required.', 400, 'invalid_model');
+}
+$validationError = brig_validate_report_analysis_model($model);
+if ($validationError !== null) {
+    brig_error('The report model is invalid or unsupported.', 400, 'invalid_model');
 }
 $facts = $model['facts'];
 if (!isset($facts['approved_numbers'])) {

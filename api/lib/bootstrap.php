@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Shared bootstrap for all BRIG API endpoints.
  * - JSON-only responses with a consistent envelope
- * - Full security-header set (mirrored by the web root .htaccess)
+ * - Non-CSP security-header set (the web root .htaccess owns the CSP)
  * - No debug stack traces in production
  */
 
@@ -26,12 +26,12 @@ ini_set('session.use_strict_mode', '1');
 /**
  * Security headers shared by every API response.
  *
- * The web root .htaccess sets the same headers with `Header always set`
- * (covering static files and error documents too); sending them here as well
- * keeps the API hardened on hosts without mod_headers. The
- * Content-Security-Policy is deliberately NOT sent from PHP: the single
- * site-wide policy lives in the .htaccess template, where the build injects
- * the sha256 style hashes — one source of truth, no drift.
+ * The web root .htaccess sets these headers plus the Content-Security-Policy
+ * with `Header always set` (covering static files and error documents too);
+ * sending the non-CSP headers here as well keeps JSON endpoints hardened on
+ * hosts without mod_headers. The CSP is deliberately NOT sent from PHP: the
+ * single site-wide policy lives in the .htaccess template, where the build
+ * injects the sha256 style hashes — one source of truth, no drift.
  */
 function brig_send_security_headers(): void
 {
@@ -161,6 +161,13 @@ function brig_require_method(string $method): void
 
 function brig_client_ip(): string
 {
+    // Deployments are expected behind Cloudflare with the origin locked. When the
+    // request really arrived through Cloudflare, REMOTE_ADDR is the edge node rather
+    // than the visitor, so use the overwriting CF-Connecting-IP value for quotas.
+    $cfIp = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+    if (($cfIp !== '') && isset($_SERVER['HTTP_CF_RAY']) && filter_var($cfIp, FILTER_VALIDATE_IP)) {
+        return preg_replace('/[^0-9a-fA-F:\.]/', '', $cfIp) ?: '0.0.0.0';
+    }
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
     return preg_replace('/[^0-9a-fA-F:\.]/', '', $ip) ?: '0.0.0.0';
 }

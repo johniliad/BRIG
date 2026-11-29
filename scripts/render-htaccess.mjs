@@ -121,6 +121,12 @@ export function applyPlaceholders(template, { secret, hashes }) {
   if (rendered.includes(HASHES_PLACEHOLDER)) {
     fail('the CSP style hashes were not fully substituted — refusing to ship an unrenderable CSP.');
   }
+  if (!rendered.includes(`RewriteCond %{HTTP:X-Origin-Secret} !^${secret}$`)) {
+    fail('the rendered origin-lock condition does not contain the configured secret in the enforcement rule.');
+  }
+  if (!rendered.includes('RewriteRule ^ - [F,L]')) {
+    fail('the rendered origin lock does not deny every unmatched request — refusing to ship it.');
+  }
   return rendered;
 }
 

@@ -48,4 +48,4 @@ npm run build:library   # rewrites src/data/metric-library.json from scripts/met
 npm run export:seed     # rewrites data/*.json and database/seed.sql
 ```
 
-The same JSON is served by `GET /api/metrics.php` and seeded into MySQL (`database/seed.sql`).
+The same JSON is served by `GET /api/metrics.php` when no seeded database is available and is exported into MySQL (`database/seed.sql`); when a seeded DB is configured, its active metric rows are preferred as the authoritative runtime source.

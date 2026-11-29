@@ -22,6 +22,16 @@ function downloadJson(analysis: AnalysisResult, privacyMode: string, ai?: AiMeta
   URL.revokeObjectURL(url);
 }
 
+function evidenceFingerprint(evidence: unknown): string {
+  const text = JSON.stringify(evidence);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${text.length.toString(36)}-${hash.toString(36)}`;
+}
+
 function loadAiSession(): { session: string; expires_at: string } | null {
   try {
     const raw = sessionStorage.getItem('brig_ai');
@@ -50,6 +60,8 @@ function AiPanel() {
   const [diagnostics, setDiagnostics] = useState<AiDiagnostics | null>(null);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const ai = state.ai;
+  const currentEvidenceBase = analysis ? evidenceFingerprint(analysis.facts) : '';
+  const aiStale = ai.status === 'done' && !!ai.enhanced && ai.evidenceBase !== currentEvidenceBase;
 
   const persistSession = (s: string, exp: string) => {
     setSession(s);
@@ -133,6 +145,7 @@ function AiPanel() {
           validated: true,
           providerLabel: result.providerLabel,
           providerModel: result.providerModel,
+          evidenceBase: evidenceFingerprint(analysis.facts),
         });
         // Detect a stale/unmatched build: we asked for X but the server ran Y.
         const sameText = (a?: string, b?: string) =>
@@ -152,7 +165,7 @@ function AiPanel() {
         } else if (identical) {
           setAiNote(
             'The provider returned wording essentially identical to the deterministic text, so the report looks unchanged. ' +
-              'Try another provider/model, or check that the configured model name is valid (e.g. gemini-2.0-flash or llama-3.1-8b-instant).',
+              'Try another provider/model, or check that the configured model name is valid (e.g. gemini-3.8-flash or openai/gpt-oss-20b).',
           );
         }
       } else {
@@ -169,7 +182,7 @@ function AiPanel() {
           hint =
             ' The provider rejected the API key. Check it is correct, has no surrounding quotes or spaces, ' +
             'belongs to that provider (Groq keys start "gsk_", Gemini "AIza", OpenRouter "sk-or-"), and is set in the ' +
-            'config file the app actually loads (see /api/health.php → config_source and providers[].key_shape_ok).';
+            'config file the app actually loads. Detailed health diagnostics require the deployment health token.';
         } else if (/invalid_output/i.test(msg)) {
           hint =
             ' The model replied but its wording was rejected by the schema/fact checks (e.g. a number that is not in ' +
@@ -241,7 +254,7 @@ function AiPanel() {
                 <select className="input" value={selected} onChange={(e) => setSelected(e.target.value)}>
                   {providers.map((pp) => (
                     <option key={pp.provider_key} value={pp.provider_key} disabled={!pp.enabled}>
-                      {pp.provider_name} {pp.model_label ? `· ${pp.model_label}` : ''} {pp.enabled ? '' : '(unconfigured)'}
+                      {pp.provider_name} {pp.model_label ? `· ${pp.model_label}` : ''} {pp.enabled ? '' : '(unavailable)'}
                     </option>
                   ))}
                 </select>
@@ -271,7 +284,13 @@ function AiPanel() {
 
           {ai.status === 'error' && <Callout tone="danger" title="AI unavailable">{ai.message}</Callout>}
 
-          {ai.status === 'done' && ai.enhanced && (
+          {aiStale && (
+            <Callout tone="warn" title="AI wording is out of date">
+              The underlying report evidence changed after this wording was generated. Regenerate AI wording, or continue with the deterministic report.
+            </Callout>
+          )}
+
+          {!aiStale && ai.status === 'done' && ai.enhanced && (
             <div className="ai-result">
               <p className="muted small">
                 <strong>AI wording applied</strong> — enhanced by {ai.providerLabel} {ai.providerModel} (validated{' '}
@@ -288,7 +307,7 @@ function AiPanel() {
   );
 }
 
-function SavePanel({ model }: { model: AnalysisResult }) {
+function SavePanel({ model, ai }: { model: AnalysisResult; ai?: AiMeta }) {
   const [retention, setRetention] = useState(30);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<SavedRef | null>(null);
@@ -299,7 +318,7 @@ function SavePanel({ model }: { model: AnalysisResult }) {
     setSaving(true);
     setError(null);
     try {
-      setSaved(await saveReport(model, { retentionDays: retention }));
+      setSaved(await saveReport(model, { retentionDays: retention }, ai));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the report.');
     } finally {
@@ -321,7 +340,7 @@ function SavePanel({ model }: { model: AnalysisResult }) {
     <SectionCard title="Optional: save this report to the server" className="save-panel">
       <p className="muted">
         Off by default. Saving is <strong>opt-in</strong>: it sends this report&apos;s model to the server so it can be
-        reopened later with a private link. It is <strong>token-secured</strong> and automatically expires. Leave this
+        reopened later with its report id and access token. It is <strong>token-secured</strong> and automatically expires. Leave this
         unused to keep everything in your browser.
       </p>
       {!saved && (
@@ -367,14 +386,13 @@ function SavePanel({ model }: { model: AnalysisResult }) {
 export function ReportStep() {
   const { analysis, dispatch, state, library, readiness, comparisonLabelRequired } = useBrig();
   const [editing, setEditing] = useState(false);
-  const [edited, setEdited] = useState<NarrativeModel | null>(null);
   const [exporting, setExporting] = useState<'pdf' | 'pptx' | null>(null);
   const [exportNotice, setExportNotice] = useState<{ tone: 'good' | 'warn' | 'danger'; text: string } | null>(null);
+  const narrativeBaseKey = evidenceFingerprint(analysis?.facts ?? null);
 
   useEffect(() => {
     setEditing(false);
-    setEdited(null);
-  }, [analysis?.metadata.generated_at]);
+  }, [narrativeBaseKey]);
 
   if (readiness.errors.length > 0 || comparisonLabelRequired) {
     return <div className="page"><SectionCard title="Report cannot be generated yet"><Callout tone="danger" title="Required evidence is incomplete"><p>Resolve all required metric fields{comparisonLabelRequired ? ' and add the comparison-period label' : ''} before generating or exporting a report.</p></Callout><Button onClick={() => dispatch({ type: 'SET_STEP', step: 'entry' })}>Return to data entry</Button></SectionCard></div>;
@@ -392,7 +410,7 @@ export function ReportStep() {
   }
 
   const ai = state.ai;
-  const aiView = ai.status === 'done' && ai.enhanced ? ai.enhanced : null;
+  const aiView = ai.status === 'done' && ai.enhanced && ai.evidenceBase === narrativeBaseKey ? ai.enhanced : null;
 
   const aiModel = aiView
     ? withAiWording(analysis, aiView, ai.providerLabel ?? 'AI', ai.providerModel ?? '')
@@ -401,21 +419,66 @@ export function ReportStep() {
     ? aiMeta(ai.providerLabel ?? 'AI', ai.providerModel ?? '')
     : undefined;
 
-  const exportModel: AnalysisResult = edited ? { ...aiModel, narrative: edited, boardActions: edited.boardActions } : aiModel;
+  const edited = state.narrativeEdit?.base === narrativeBaseKey ? state.narrativeEdit.narrative : null;
+  const exportNarrative = edited
+    ? { ...edited, boardActions: edited.boardActions.filter((action) => action.title.trim() !== '') }
+    : aiModel.narrative;
+  const exportModel: AnalysisResult = edited ? { ...aiModel, narrative: exportNarrative, boardActions: exportNarrative.boardActions } : aiModel;
   const displayNarrative = exportModel.narrative;
 
   const kpis = selectReportKpis(analysis, library);
 
   const beginEdit = () => {
-    setEdited((current) => current ?? { ...aiModel.narrative, boardActions: aiModel.narrative.boardActions.map((action) => ({ ...action })) });
+    if (!edited) {
+      dispatch({
+        type: 'NARRATIVE_EDIT',
+        edit: {
+          base: narrativeBaseKey,
+          narrative: {
+            ...aiModel.narrative,
+            positiveDevelopments: [...aiModel.narrative.positiveDevelopments],
+            keyRisks: [...aiModel.narrative.keyRisks],
+            priorities: [...aiModel.narrative.priorities],
+            boardActions: aiModel.narrative.boardActions.map((action) => ({ ...action, relatedMetrics: [...action.relatedMetrics] })),
+            sections: aiModel.narrative.sections.map((section) => ({ ...section })),
+          },
+        },
+      });
+    }
     setEditing(true);
   };
   const cancelEdit = () => {
     setEditing(false);
   };
+  const resetNarrativeEdit = () => {
+    dispatch({ type: 'NARRATIVE_CLEAR' });
+    setEditing(false);
+  };
 
-  const setNarrative = (patch: Partial<NarrativeModel>) => setEdited((current) => current ? { ...current, ...patch } : { ...aiModel.narrative, ...patch });
+  const setNarrative = (patch: Partial<NarrativeModel>) => {
+    const current = edited ?? aiModel.narrative;
+    dispatch({ type: 'NARRATIVE_EDIT', edit: { base: narrativeBaseKey, narrative: { ...current, ...patch } } });
+  };
   const lines = (value: string) => value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  const updateBoardAction = (index: number, patch: Partial<NarrativeModel['boardActions'][number]>) => {
+    const existing = edited?.boardActions ?? aiModel.narrative.boardActions;
+    setNarrative({
+      boardActions: existing.map((action, actionIndex) => (actionIndex === index ? { ...action, ...patch } : action)),
+    });
+  };
+  const removeBoardAction = (index: number) => {
+    const existing = edited?.boardActions ?? aiModel.narrative.boardActions;
+    setNarrative({ boardActions: existing.filter((_, actionIndex) => actionIndex !== index) });
+  };
+  const addBoardAction = () => {
+    const existing = edited?.boardActions ?? aiModel.narrative.boardActions;
+    setNarrative({
+      boardActions: [
+        ...existing,
+        { category: 'request_management_action' as const, title: '', rationale: '', priority: 'supporting' as const, relatedMetrics: [] },
+      ],
+    });
+  };
 
   const doPptx = async () => {
     setExporting('pptx');
@@ -521,8 +584,27 @@ export function ReportStep() {
             <label className="field"><span className="field-label">Positive developments — one per line</span><textarea className="input" rows={5} value={(edited?.positiveDevelopments ?? []).join('\n')} onChange={(e) => setNarrative({ positiveDevelopments: lines(e.target.value) })} /></label>
             <label className="field"><span className="field-label">Areas of concern — one per line</span><textarea className="input" rows={5} value={(edited?.keyRisks ?? []).join('\n')} onChange={(e) => setNarrative({ keyRisks: lines(e.target.value) })} /></label>
             <label className="field"><span className="field-label">Strategic priorities — one per line</span><textarea className="input" rows={5} value={(edited?.priorities ?? []).join('\n')} onChange={(e) => setNarrative({ priorities: lines(e.target.value) })} /></label>
-            <label className="field"><span className="field-label">Board actions — one per line</span><textarea className="input" rows={5} value={(edited?.boardActions ?? []).map((action) => action.title).join('\n')} onChange={(e) => setNarrative({ boardActions: lines(e.target.value).map((title) => ({ category: 'request_management_action', title, rationale: '', priority: 'primary', relatedMetrics: [] })) })} /></label>
+            <div className="board-action-edits">
+              <span className="field-label">Board actions</span>
+              {(edited?.boardActions ?? []).map((action, index) => (
+                <div className="board-action-edit" key={`${action.category}-${index}`}>
+                  <label className="field">
+                    <span className="field-label">Action {index + 1} title</span>
+                    <input className="input" value={action.title} onChange={(e) => updateBoardAction(index, { title: e.target.value })} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Action {index + 1} rationale</span>
+                    <textarea className="input" rows={2} value={action.rationale} onChange={(e) => updateBoardAction(index, { rationale: e.target.value })} />
+                  </label>
+                  <Button variant="ghost" onClick={() => removeBoardAction(index)}>Remove action {index + 1}</Button>
+                </div>
+              ))}
+              <Button variant="ghost" onClick={addBoardAction}>Add board action</Button>
+            </div>
             <label className="field"><span className="field-label">Management note</span><textarea className="input" rows={3} value={edited?.managementNote ?? ''} onChange={(e) => setNarrative({ managementNote: e.target.value })} /></label>
+            <div className="form-actions-left">
+              <Button variant="ghost" onClick={resetNarrativeEdit}>Reset narrative edits</Button>
+            </div>
           </div>
         ) : (
           <>
@@ -601,7 +683,7 @@ export function ReportStep() {
       </article>
 
       <div className="no-print">
-        <SavePanel model={exportModel} />
+        <SavePanel model={exportModel} ai={exportAi} />
       </div>
 
       {state.privacyMode !== 'deterministic' ? (

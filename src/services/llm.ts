@@ -1,4 +1,4 @@
-import type { ReportFacts } from '../types';
+import type { AiBoardActionWording, ReportFacts } from '../types';
 import { apiUrl } from './paths';
 
 /**
@@ -35,7 +35,7 @@ export interface EnhancedNarrative {
   key_risks: string[];
   key_achievements: string[];
   strategic_priorities: string[];
-  board_actions: string[];
+  board_actions: AiBoardActionWording[];
 }
 
 export interface EnhanceOptions {

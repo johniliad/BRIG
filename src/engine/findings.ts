@@ -15,7 +15,7 @@ function describeChange(trend: TrendResult, metric: MetricDefinition, currency: 
   const delta = formatDelta(trend.absoluteDelta, metric.unit, currency);
   let pct = '';
   if (trend.percentagePointDelta !== null) {
-    pct = ` (${delta} pp)`;
+    pct = ` (${delta})`;
   } else if (trend.percentageDelta !== null) {
     pct = ` (${trend.percentageDelta > 0 ? '+' : ''}${trend.percentageDelta.toFixed(1)}%)`;
   } else {

@@ -19,9 +19,17 @@ export function routeForStep(step: WizardStep): string {
   return `#${routes[step]}`;
 }
 
+export function stepFromParts(hashValue: string, pathValue: string): WizardStep {
+  const hash = hashValue.replace(/^#/, '').replace(/\/$/, '') || '/';
+  if (hash !== '/') return steps.get(hash) ?? 'landing';
+  // /about is the only real path besides / that the deployment rewrites to
+  // index.html. Everything else is hash-routed, so no server rewrite is needed.
+  const path = pathValue.replace(/\/$/, '') || '/';
+  return path === '/about' ? 'about' : 'landing';
+}
+
 export function stepFromLocation(): WizardStep {
-  const hash = window.location.hash.replace(/^#/, '').replace(/\/$/, '') || '/';
-  return steps.get(hash) ?? 'landing';
+  return stepFromParts(window.location.hash, window.location.pathname);
 }
 
 export function navigateToStep(step: WizardStep, replace = false): void {

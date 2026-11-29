@@ -1,4 +1,4 @@
-import type { BoardProfile, MetricObservation, PrivacyMode } from '../types';
+import type { BoardAction, BoardProfile, MetricObservation, NarrativeEditState, NarrativeModel, PrivacyMode } from '../types';
 import { emptyObservation } from '../data/demo';
 import { METRICS } from '../data/library';
 
@@ -13,6 +13,59 @@ export interface StoredDraft {
   observations: Record<string, MetricObservation>;
   privacyMode: PrivacyMode;
   demoActive: boolean;
+  narrativeEdit?: NarrativeEditState | null;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+const BOARD_ACTION_CATEGORIES = new Set<BoardAction['category']>(['maintain_course', 'redirect_investment', 'accelerate_remediation', 'increase_assurance', 'reduce_exposure', 'investigate_data_quality', 'review_risk_appetite', 'request_management_action', 'monitor']);
+const KNOWN_METRIC_KEYS = new Set(METRICS.map((metric) => metric.metric_key));
+
+function sanitiseBoardActions(value: unknown): BoardAction[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const action = item as Partial<BoardAction>;
+    if (typeof action.title !== 'string' || !action.title.trim()) return [];
+    return [{
+      category: BOARD_ACTION_CATEGORIES.has(action.category as BoardAction['category']) ? action.category as BoardAction['category'] : 'request_management_action',
+      title: action.title,
+      rationale: typeof action.rationale === 'string' ? action.rationale : '',
+      priority: action.priority === 'primary' ? 'primary' : 'supporting',
+      relatedMetrics: stringList(action.relatedMetrics).filter((key) => KNOWN_METRIC_KEYS.has(key)),
+    }];
+  });
+}
+
+function sanitiseNarrativeEdit(value: unknown): NarrativeEditState | null {
+  if (!value || typeof value !== 'object') return null;
+  const edit = value as Partial<NarrativeEditState>;
+  const narrative = edit.narrative as Partial<NarrativeModel> | undefined;
+  if (typeof edit.base !== 'string' || !narrative || typeof narrative !== 'object') return null;
+  if (typeof narrative.headline !== 'string' || typeof narrative.executiveMessage !== 'string') return null;
+  return {
+    base: edit.base,
+    narrative: {
+      headline: narrative.headline,
+      executiveMessage: narrative.executiveMessage,
+      positiveDevelopments: stringList(narrative.positiveDevelopments),
+      keyRisks: stringList(narrative.keyRisks),
+      priorities: stringList(narrative.priorities),
+      boardActions: sanitiseBoardActions(narrative.boardActions),
+      managementNote: typeof narrative.managementNote === 'string' ? narrative.managementNote : '',
+      sections: Array.isArray(narrative.sections)
+        ? narrative.sections.flatMap((section) => {
+            if (!section || typeof section !== 'object') return [];
+            const candidate = section as Partial<NarrativeModel['sections'][number]>;
+            return typeof candidate.key === 'string' && typeof candidate.heading === 'string' && typeof candidate.body === 'string'
+              ? [{ key: candidate.key, heading: candidate.heading, body: candidate.body }]
+              : [];
+          })
+        : [],
+    },
+  };
 }
 
 export function loadDraft(): StoredDraft | null {
@@ -47,7 +100,13 @@ export function loadDraft(): StoredDraft | null {
         comparisonMissingReason: typeof rawObservation.comparisonMissingReason === 'string' ? rawObservation.comparisonMissingReason : '',
       };
     }
-    return { ...(draft as StoredDraft), schemaVersion: DRAFT_SCHEMA_VERSION, selectedKeys, observations };
+    return {
+      ...(draft as StoredDraft),
+      schemaVersion: DRAFT_SCHEMA_VERSION,
+      selectedKeys,
+      observations,
+      narrativeEdit: sanitiseNarrativeEdit(draft.narrativeEdit),
+    };
   } catch {
     return null;
   }
@@ -69,6 +128,7 @@ export function saveDraft(draft: Omit<StoredDraft, 'schemaVersion' | 'savedAt'>)
 export function clearDraft(): void {
   try {
     localStorage.removeItem(DRAFT_STORAGE_KEY);
+    localStorage.removeItem('brig_draft_v2');
   } catch {
     /* storage is optional */
   }

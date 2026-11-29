@@ -35,6 +35,14 @@ for ($i = 1; $i <= 8; $i++) {
     $facts['contradictions'][] = ['rule_key' => 'contradiction_' . $i, 'title' => 'Counter-signal ' . $i, 'explanation' => 'Illustrative balancing evidence.'];
 }
 
+// Extra free-text fields must not cross the evidence boundary even if a future
+// caller accidentally adds them to a row.
+$facts['operational_note'] = 'UNTRUSTED_FREE_TEXT_MARKER';
+$facts['observed_metrics'][0]['note'] = 'UNTRUSTED_FREE_TEXT_MARKER';
+$facts['trend_results'][0]['methodologyNote'] = 'UNTRUSTED_FREE_TEXT_MARKER';
+$facts['findings'][0]['evidence'] = 'UNTRUSTED_FREE_TEXT_MARKER';
+$facts['relationships'][0]['raw_user_input'] = 'UNTRUSTED_FREE_TEXT_MARKER';
+
 [$system, $user, $minimal] = brig_build_prompts($facts, 'general_board', 'strategic', 'en');
 $tokens = (int) ceil((strlen($system) + strlen($user)) / 4);
 $keys = $minimal['approved_metric_keys'] ?? [];
@@ -50,6 +58,15 @@ if (count($minimal['findings'] ?? []) !== 8 || count($keys) !== 8 || count($numb
 }
 if (in_array('metric_44', $keys, true) || str_contains($user, 'Illustrative metric 44')) {
     fwrite(STDERR, "FAIL — unrelated metric evidence leaked into the provider prompt\n");
+    exit(1);
+}
+if (str_contains($user, 'UNTRUSTED_FREE_TEXT_MARKER')) {
+    fwrite(STDERR, "FAIL — unapproved free-text evidence leaked into the provider prompt
+");
+    exit(1);
+}
+if (($minimal['board_actions'][0]['source_title'] ?? '') !== 'Monitor priority signals' || array_key_exists('title', $minimal['board_actions'][0])) {
+    fwrite(STDERR, "FAIL — board actions are not exposed with an unambiguous source_title link\n");
     exit(1);
 }
 

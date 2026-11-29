@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sitemap for https://brig.iliadis.net/
+  BRIG is a single-page application: the canonical product URL is /.
+  Methodology and Disclaimer views are hash-routed in-app states; /about is only
+  a compatibility alias for the About view, not separate crawlable content.
+  Update <lastmod> whenever the published content changes.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://brig.iliadis.net/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>

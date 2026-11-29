@@ -331,6 +331,13 @@ export interface BoardAction {
   relatedMetrics: string[];
 }
 
+export interface AiBoardActionWording {
+  category: BoardActionCategory;
+  source_title: string;
+  title: string;
+  rationale: string;
+}
+
 export interface ChartDatum {
   label: string;
   value: number;
@@ -366,6 +373,11 @@ export interface NarrativeModel {
   boardActions: BoardAction[];
   managementNote: string;
   sections: NarrativeSection[];
+}
+
+export interface NarrativeEditState {
+  base: string;
+  narrative: NarrativeModel;
 }
 
 // ---------------------------------------------------------------------------

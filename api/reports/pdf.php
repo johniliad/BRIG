@@ -3,6 +3,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/pdf_template.php';
 require_once __DIR__ . '/../lib/pdf_filepdf.php';
+require_once __DIR__ . '/../lib/ratelimit.php';
+require_once __DIR__ . '/../lib/report_model.php';
 
 /**
  * POST /api/reports/pdf.php  { model: <report model> }
@@ -15,10 +17,17 @@ require_once __DIR__ . '/../lib/pdf_filepdf.php';
 brig_apply_headers();
 brig_require_method('POST');
 
-$body = brig_read_json_input(brig_request_limit('report', 2097152));
+if (!brig_counter_hit('pdf:' . brig_client_ip(), (int) (brig_config()['governor']['report_pdf_per_ip_per_hour'] ?? 20), 3600)) {
+    brig_error('PDF rendering limit reached for this hour. Please try again later.', 429, 'pdf_rate_limited');
+}
+
+$body = brig_read_json_input(brig_request_limit('report', 1048576));
 $model = $body['model'] ?? null;
-if (!is_array($model) || !isset($model['narrative'])) {
+if (!is_array($model)) {
     brig_error('A valid report model is required.', 400, 'invalid_model');
+}
+if (brig_validate_report_analysis_model($model) !== null) {
+    brig_error('The report model is invalid or unsupported.', 400, 'invalid_model');
 }
 
 $safe = preg_replace('/[^a-z0-9]+/', '-', strtolower((string) ($model['profile']['organisationLabel'] ?? 'board'))) ?: 'board';

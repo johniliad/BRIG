@@ -66,7 +66,13 @@ $model = [
         'data' => [['label' => 'MTTD', 'value' => 6], ['label' => 'MTTR', 'value' => 8]],
     ]],
     'metadata' => ['methodology_version' => '1.0.0', 'metric_library_version' => '1.0.0', 'rule_version' => '1.0.0'],
+    'provenance' => [['metric_key' => 'mttd', 'sourceSystem' => 'SIEM', 'reportingOwner' => 'SOC', 'extractionDate' => '2026-10-01']],
+    'ai' => ['enabled' => true, 'provider' => 'Test Provider', 'model' => 'test-model'],
 ];
+
+set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
 
 $bytes = brig_render_report_pdf_filepdf($model);
 
@@ -75,4 +81,13 @@ if (!is_string($bytes) || strpos($bytes, '%PDF') !== 0) {
     exit(1);
 }
 
-echo 'OK — File_PDF renderer returned ' . strlen($bytes) . " bytes\n";
+require_once __DIR__ . '/../api/lib/pdf_template.php';
+$html = brig_render_report_html($model);
+foreach (['Data provenance', 'SIEM', 'Test Provider', 'test-model'] as $expected) {
+    if (!is_string($html) || strpos($html, $expected) === false) {
+        fwrite(STDERR, "FAIL: printable report is missing {$expected}\n");
+        exit(1);
+    }
+}
+
+echo 'OK — File_PDF renderer returned ' . strlen($bytes) . " bytes and HTML includes provenance/AI disclosure\n";

@@ -39,7 +39,7 @@ export function ProfileStep() {
     <div className="page">
       <SectionCard
         title="Board profile"
-        subtitle="Reporting period fields identify the evidence window. Other fields are labelled as narrative, formatting or report metadata and do not change analytical findings. Nothing is sent anywhere in Private mode."
+        subtitle="Reporting period fields identify the evidence window. Other fields are labelled as narrative, formatting or report metadata and do not change analytical findings. No metric data is transmitted automatically in Private mode."
       >
         <div className="form-grid">
           <label className="field">

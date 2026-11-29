@@ -26,6 +26,9 @@ function brig_db(): ?PDO
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        if (str_starts_with(strtolower((string) $cfg['dsn']), 'mysql:')) {
+            $pdo->exec("SET time_zone = '+00:00'");
+        }
     } catch (Throwable $e) {
         error_log('[BRIG] DB connection failed: ' . $e->getMessage());
         $pdo = null;

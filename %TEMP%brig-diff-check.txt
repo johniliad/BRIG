@@ -1,0 +1,4 @@
+warning: in the working copy of 'api/analyse.php', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'data/metric-library.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/seed.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/data/metric-library.json', LF will be replaced by CRLF the next time Git touches it

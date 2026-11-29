@@ -19,6 +19,7 @@ describe('security headers — .htaccess template (ZAP remediations)', () => {
     for (const directive of [
       'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"',
       'Header always set X-Content-Type-Options "nosniff"',
+      'Header always set Referrer-Policy "no-referrer"',
       'Header always set X-Frame-Options "DENY"',
       'Header always set Cross-Origin-Opener-Policy "same-origin"',
       'Header always set Cross-Origin-Resource-Policy "same-origin"',
@@ -87,7 +88,8 @@ describe('CSP style hashes (build-time, render-htaccess)', () => {
     expect(rendered).not.toContain('__BRIG_CSP_STYLE_HASHES__');
     expect(rendered).toMatch(/style-src 'self' 'sha256-/);
     expect(rendered).not.toContain('__BRIG_CF_ORIGIN_SECRET__');
-    expect(rendered).toContain('X-Origin-Secret');
+    expect(rendered).toContain(`RewriteCond %{HTTP:X-Origin-Secret} !^${'A'.repeat(43)}$`);
+    expect(rendered).toContain('RewriteRule ^ - [F,L]');
   });
 
   it('extracts style blocks raw — CSP hashes are whitespace-sensitive', () => {

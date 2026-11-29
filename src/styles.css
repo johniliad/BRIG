@@ -321,6 +321,8 @@ textarea.input { resize: vertical; }
 .report-headline { font-size: 26px; margin: 8px 0 10px; letter-spacing: -0.2px; }
 .report-message { font-size: 14.5px; color: var(--ink); margin: 0 0 18px; }
 .report-edit { margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.board-action-edits { display: flex; flex-direction: column; gap: 10px; }
+.board-action-edit { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .report-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 8px 0 20px; }
 .kpi-tile { background: #f7f9fc; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .kpi-name { font-size: 11.5px; color: var(--muted); }

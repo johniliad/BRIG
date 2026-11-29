@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:php:core": "php tests/validate-test.php && php tests/ai-payload-test.php && php tests/filepdf_stub_test.php && php tests/request-limit-test.php && php tests/rate-counter-test.php && php tests/ai-cleanup-test.php",
+    "test:php:core": "php tests/validate-test.php && php tests/ai-payload-test.php && php tests/filepdf_stub_test.php && php tests/request-limit-test.php && php tests/rate-counter-test.php && php tests/ai-cleanup-test.php && php tests/report-model-validation-test.php && php tests/provider-governance-test.php && php tests/analysis-engine-test.php",
+    "test:php:syntax": "node scripts/php-lint.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "test:watch": "vitest",
     "build:library": "node scripts/metric-spec.mjs",
     "export:seed": "node scripts/export-seed.mjs",
@@ -31,6 +33,7 @@
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "esbuild": "^0.25.12",
     "typescript": "^5.5.4",
     "vite": "^6.4.4",
     "vitest": "^4.1.12"

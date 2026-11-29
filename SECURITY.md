@@ -72,16 +72,18 @@ What the application already enforces (full detail: `docs/deployment.md` §11 an
 - **Secrets stay server-side**, outside the web root (`~/brig_private-config/brig.php` or
   `BRIG_CONFIG_PATH`); nothing sensitive is committed or bundled into `dist/`.
 - **Deterministic-first design.** The report works with no AI at all; the optional LLM layer is
-  one-time-token gated, receives only a minimal `ReportFacts` evidence boundary, treats user free
-  text as untrusted data, and its output is schema- and fact-validated with a deterministic fallback.
-- **Opt-in persistence only.** Saving a report is token-secured with expiry and off unless a database
-  is configured; the default workflow persists nothing.
+  one-time-token gated, receives only a bounded deterministic-evidence view with operational free-text notes
+  excluded, and its output is schema- and fact-validated with a deterministic fallback.
+- **Opt-in server persistence only.** Saving a report is token-secured with expiry and off unless a database
+  is configured; the default workflow transmits no metric data automatically but keeps a resumable working draft in browser
+  `localStorage`, which users can explicitly remove. Server save/PDF remains a separately disclosed explicit action.
 - **Hardened responses.** Strict-Transport-Security, a strict Content-Security-Policy without
   `style-src 'unsafe-inline'` (inline styles allowed only by build-time sha256 hashes),
   X-Frame-Options / `frame-ancestors 'none'`, X-Content-Type-Options, COOP/CORP, Permissions-Policy,
-  Referrer-Policy, cookie hardening and sub-resource integrity on the bundle.
+  Referrer-Policy, cookie hardening and sub-resource integrity on the bundle. In the documented Apache
+  deployment the CSP covers API responses too; PHP mirrors the non-CSP headers for hosts without mod_headers.
 - **Origin control.** The web root `.htaccess` refuses requests that bypass the Cloudflare edge
   (shared-secret header, fail-closed), forces HTTPS with a loop-safe minimal-body redirect, and
   blocks private folders and dotfiles.
-- **Abuse controls.** Per-IP / per-hour / per-session / global rate limits on the public AI surface
-  with `429` + `Retry-After`, and branded error pages that leak nothing.
+- **Abuse controls.** Per-IP / per-hour / per-session / global rate limits on the public AI surface,
+  a separate hourly quota for server-side analysis, `429` + `Retry-After`, and branded error pages that leak nothing.

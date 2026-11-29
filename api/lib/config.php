@@ -23,13 +23,14 @@ function brig_default_config(): array
             'env' => 'production',
             // Additional allowed origins for the public API (same-origin is always allowed).
             'allowed_origins' => [],
+            'health_token' => getenv('BRIG_HEALTH_TOKEN') ?: null,
             // Raw JSON request limits, enforced before decoding. Endpoint code
             // selects the appropriate named limit when reading php://input.
             'request_limits' => [
                 'small' => 8192,
                 'analysis' => 1048576,
                 'ai_generate' => 524288,
-                'report' => 2097152,
+                'report' => 1048576,
             ],
         ],
         'db' => [
@@ -41,6 +42,9 @@ function brig_default_config(): array
             'per_ip_per_minute' => 6,
             'per_ip_reports_per_hour' => 20,
             'per_session_ai_regenerations' => 20,
+            'report_saves_per_ip_per_hour' => 30,
+            'report_pdf_per_ip_per_hour' => 20,
+            'analysis_per_ip_per_hour' => 60,
             'global_daily_requests' => 300,
             'max_input_tokens' => 6000,
             'max_output_tokens' => 1200,
@@ -68,7 +72,7 @@ function brig_default_config(): array
             'gemini' => [
                 'enabled' => true,
                 'api_key' => getenv('BRIG_GEMINI_KEY') ?: '',
-                'model' => 'gemini-1.5-flash',
+                'model' => 'gemini-3.8-flash',
                 'endpoint' => 'https://generativelanguage.googleapis.com/v1beta',
                 'privacy_class' => 'third_party_training_use_possible',
                 'privacy_summary' => 'Free-tier content may be used to improve Google products. Use synthetic or non-confidential data.',
@@ -81,7 +85,7 @@ function brig_default_config(): array
             'groq' => [
                 'enabled' => true,
                 'api_key' => getenv('BRIG_GROQ_KEY') ?: '',
-                'model' => 'llama-3.1-8b-instant',
+                'model' => 'openai/gpt-oss-20b',
                 'endpoint' => 'https://api.groq.com/openai/v1',
                 'privacy_class' => 'third_party_no_training_claim',
                 'privacy_summary' => 'Inference data is not retained by default (limited retention for reliability/abuse). Verify current terms.',
@@ -94,7 +98,7 @@ function brig_default_config(): array
             'cohere' => [
                 'enabled' => true,
                 'api_key' => getenv('BRIG_COHERE_KEY') ?: '',
-                'model' => 'command-r',
+                'model' => 'command-a-03-2025',
                 'endpoint' => 'https://api.cohere.com/v2',
                 'privacy_class' => 'third_party_no_training_claim',
                 'privacy_summary' => 'Trial keys have usage limitations. Verify current data-use terms.',

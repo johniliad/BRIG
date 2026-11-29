@@ -3208,7 +3208,7 @@
         "bar"
       ],
       "related_metrics": [
-        "audit_findings",
+        "open_high_risk_findings",
         "assurance_coverage",
         "residual_risk_score"
       ],

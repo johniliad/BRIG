@@ -138,9 +138,10 @@ while future or structurally incomplete schemas are rejected with a compatibilit
 
 ## 11. Optional AI writing layer
 
-AI may improve wording only. It receives a minimal `ReportFacts` payload, never the full metric library. Its
-output is schema- and fact-validated. Failure falls back to deterministic text. AI does not change numbers,
-findings, signal labels, charts or executive status.
+AI may improve wording only. The provider receives a bounded view of the deterministic `ReportFacts` evidence,
+never the full metric library. Its output is schema-validated and numeric claims are checked against the exact
+evidence sent to the provider. Failure falls back to deterministic text. AI does not change numbers, findings,
+signal labels, charts or executive status.
 
 When AI rewrites Board-action titles, BRIG preserves the deterministic action category, rationale, priority and
 related-metric mapping. Surplus AI action strings are ignored rather than assigned invented analytical metadata.

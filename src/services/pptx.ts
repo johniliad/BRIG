@@ -70,7 +70,7 @@ export async function exportPptx(
     slide.addText(title, { x: 0.5, y: 0.35, w: 12.3, h: 0.7, fontSize: 22, bold: true, color: NAVY, fontFace: 'Calibri' });
     slide.addShape('line' as never, { x: 0.5, y: 1.05, w: 12.3, h: 0, line: { color: BRIDGE, width: 1.5 } } as never);
     slide.addText('CISO Board Reporting Intelligence Generator', { x: 0.5, y: 7.05, w: 8, h: 0.3, fontSize: 8, color: GREY });
-    slide.addText(`Illustrative analysis — not an audit or certification · ${pageNo}`, {
+    slide.addText(`Analytical executive communication aid — not an audit or certification · ${pageNo}`, {
       x: 7.0, y: 7.05, w: 5.8, h: 0.3, fontSize: 8, color: GREY, align: 'right',
     });
   };

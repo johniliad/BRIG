@@ -54,7 +54,7 @@ export function SelectStep() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search 120 metrics by name, definition or tag…"
+            placeholder={`Search ${library.length} metrics by name, definition or tag…`}
             aria-label="Search metrics"
           />
           <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">

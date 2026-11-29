@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    env:
+      BRIG_CF_ORIGIN_SECRET: ci-test-origin-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - run: npm ci
+      - run: npm run check:secrets
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: npm run build:library
+      - run: npm run export:seed
+      - run: git diff --exit-code -- src/data/metric-library.json data database/seed.sql
+      - run: npm run build
+      - run: npm run deploy:package
+
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, pdo_mysql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:php:syntax
+      - run: npm run test:php:core
+        shell: bash

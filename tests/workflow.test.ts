@@ -77,6 +77,15 @@ describe('draft and report workflow', () => {
     expect(loadDraft()).toBeNull();
   });
 
+  it('clears legacy v2 drafts as well as the current draft key', () => {
+    installStorage();
+    const key = METRICS[0].metric_key;
+    localStorage.setItem('brig_draft_v2', JSON.stringify({ profile: DEFAULT_PROFILE, selectedKeys: [key], observations: { [key]: emptyObservation(key) }, privacyMode: 'deterministic', demoActive: false }));
+    expect(loadDraft()?.selectedKeys).toEqual([key]);
+    clearDraft();
+    expect(loadDraft()).toBeNull();
+  });
+
   it('uses deterministic professional export filenames', () => {
     expect(reportFilename({ ...DEFAULT_PROFILE, reportingPeriod: '2026 Q3' }, 'pdf')).toBe('CISO_Board_Report_2026-q3.pdf');
   });

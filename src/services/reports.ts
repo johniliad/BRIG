@@ -31,11 +31,11 @@ async function parseError(res: Response): Promise<string> {
   return `Request failed (${res.status}).`;
 }
 
-export async function saveReport(model: AnalysisResult, meta: SaveMeta = {}): Promise<SavedRef> {
+export async function saveReport(model: AnalysisResult, meta: SaveMeta = {}, ai?: AiMeta): Promise<SavedRef> {
   const res = await fetch(apiUrl('reports/save.php'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ model, meta }),
+    body: JSON.stringify({ model: ai ? { ...model, ai } : model, meta }),
   });
   if (!res.ok) throw new Error(await parseError(res));
   const json = await res.json();

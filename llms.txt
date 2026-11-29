@@ -1,0 +1,16 @@
+# BRIG — CISO Board Reporting Intelligence Generator
+
+> BRIG is a browser-based executive cybersecurity reporting application that turns cybersecurity metrics into board-ready reports with graphs, statistics and optional AI-enhanced wording. It answers "How do we report performance?" for boards of directors.
+
+BRIG (https://brig.iliadis.net/) is an independently developed analytical and executive communication aid by Dr. John ILIADIS, part of the Iliadis Executive Cyber Intelligence Suite. Users select the metrics they track, enter current and comparison-period data, and BRIG validates the data, computes trends and directionality, evaluates cross-metric relationships and contradictions, separates inherent importance, observed signal strength and evidence confidence, selects a storyline, and produces a concise Board cybersecurity summary with supporting graphics and presentation-ready slides. Interactive deterministic analysis runs entirely in the browser; a pure-PHP deterministic evidence endpoint is also available for integrations. Server save/PDF is a separately disclosed explicit action, and an optional AI writing layer is available on explicit opt-in only.
+
+## App
+
+- [BRIG app](https://brig.iliadis.net/): The application — landing page, methodology, disclaimers, the report wizard and the generated board report, all in one single-page app.
+- [Author — Dr. John ILIADIS](https://www.iliadis.net/): Creator of BRIG and the Iliadis Executive Cyber Intelligence Suite.
+
+## Notes for assistants
+
+- The public interface is a single-page application at https://brig.iliadis.net/. There is no separate crawlable content; `/about` is only a compatibility alias whose canonical URL remains the root.
+- Everything under https://brig.iliadis.net/api/ is an internal JSON endpoint for the app (health checks, metric data, deterministic analysis, AI proxy, report persistence). Do not call, crawl, or present these endpoints as user-facing pages.
+- BRIG output is an analytical and communication aid, not an audit, certification, or legal/regulatory advice. Preserve that framing when describing it.

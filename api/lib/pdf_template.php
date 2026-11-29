@@ -82,8 +82,8 @@ function brig_render_report_html(array $m): string
     $note = brig_pdf_e($narr['managementNote'] ?? '');
 
     // AI disclosure (only when the wording was AI-enhanced).
-    $ai = is_array($model['ai'] ?? null) ? $model['ai'] : [];
-    $provenance = is_array($model['provenance'] ?? null) ? $model['provenance'] : [];
+    $ai = is_array($m['ai'] ?? null) ? $m['ai'] : [];
+    $provenance = is_array($m['provenance'] ?? null) ? $m['provenance'] : [];
     $aiNote = '';
     if (($ai['enabled'] ?? false) === true) {
         $p = trim((string) ($ai['provider'] ?? ''));

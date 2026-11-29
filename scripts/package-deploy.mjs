@@ -55,6 +55,12 @@ if (missing.length) {
 const htaccess = readFileSync(join(dist, '.htaccess'), 'utf8');
 if (htaccess.includes(PLACEHOLDER)) fail('dist/.htaccess still contains the placeholder — rebuild with the real secret.');
 if (!htaccess.includes('X-Origin-Secret')) fail('dist/.htaccess has no origin lock — refusing to package.');
+if (!/RewriteCond %\{HTTP:X-Origin-Secret\} !\^[A-Za-z0-9_-]{32,128}\$/.test(htaccess)) {
+  fail('dist/.htaccess does not enforce the configured origin-secret value — refusing to package.');
+}
+if (!htaccess.includes('RewriteRule ^ - [F,L]')) {
+  fail('dist/.htaccess does not deny every request missing the origin secret — refusing to package.');
+}
 
 // Never ship the template or any secret material.
 if (existsSync(join(out))) rmSync(out, { recursive: true, force: true });

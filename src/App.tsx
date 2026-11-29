@@ -118,7 +118,7 @@ export default function App() {
             Demo / Synthetic data
           </button>
           <span className="mode-hint">
-            {privacyMode === 'deterministic' && 'All processing in your browser · nothing transmitted'}
+            {privacyMode === 'deterministic' && 'All analysis in your browser · no automatic metric transmission'}
             {privacyMode === 'ai_assisted' && 'Optional external AI wording (explicit opt-in required)'}
             {privacyMode === 'demo' && 'Fictional data — clearly labelled as illustrative'}
           </span>

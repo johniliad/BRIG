@@ -230,13 +230,13 @@ function brig_render_report_pdf_filepdf(array $m): ?string
         $bullets($narr['priorities'] ?? [], 'None identified.');
         $section('Board attention / decision');
         $bullets($narr['boardActions'] ?? [], 'No board action required.');
-        if (!empty($model['provenance']) && is_array($model['provenance'])) {
+        if (!empty($m['provenance']) && is_array($m['provenance'])) {
             $section('Data provenance');
             $items = array_map(static function ($p) {
                 return ($p['metric_key'] ?? 'Metric') . ': ' . ($p['sourceSystem'] ?? 'source not recorded')
                     . (($p['reportingOwner'] ?? '') !== '' ? ' | owner ' . $p['reportingOwner'] : '')
                     . (($p['extractionDate'] ?? '') !== '' ? ' | extracted ' . $p['extractionDate'] : '');
-            }, $model['provenance']);
+            }, $m['provenance']);
             $bullets($items, 'Not recorded.');
         }
 

@@ -66,7 +66,8 @@ required for it; it is listed for transparency and to make future audits easy.
 | esbuild | 0.25.12 | MIT |
 | TypeScript | 5.9.3 | Apache-2.0 |
 | Vitest | 4.1.12 | MIT |
-| @types/react, @types/react-dom, @types/node | 18.3.x | MIT |
+| @types/react, @types/react-dom | 18.3.x | MIT |
+| @types/node (transitive type definitions) | 18.19.x | MIT |
 
 > If any of these ever becomes part of the shipped bundle (for example by importing a build tool at
 > runtime), move it into section 1 and reproduce its notice here.

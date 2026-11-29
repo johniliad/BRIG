@@ -72,9 +72,9 @@ export function Landing() {
 
       <Callout tone="good" title="Privacy by default">
         <p>
-          In <strong>Private / Deterministic</strong> mode everything is computed in your browser. No metric values are
-          stored or sent anywhere. External AI is used only if you explicitly opt in, and only a minimal{' '}
-          <em>ReportFacts</em> summary is sent to the selected provider.
+          In <strong>Private / Deterministic</strong> mode everything is computed in your browser. Metric values are not
+          transmitted automatically; a working draft is stored only in this browser and can be removed at any time. Server save/PDF and external AI are explicit opt-in actions, and AI sends only a bounded{' '}
+          deterministic-evidence summary to the selected provider.
         </p>
       </Callout>
 

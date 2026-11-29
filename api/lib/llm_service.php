@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/ratelimit.php';
 require_once __DIR__ . '/providers.php';
+require_once __DIR__ . '/report_model.php';
 
 /**
  * Executive Writing Layer orchestration (spec §24). The deterministic engine has
@@ -22,6 +23,9 @@ function brig_validate_reportfacts(array $facts): void
     }
     if (!is_array($facts['approved_numbers']) || !is_array($facts['approved_metric_keys'])) {
         brig_error('ReportFacts approved_numbers and approved_metric_keys must be arrays.', 400, 'invalid_reportfacts');
+    }
+    if (brig_rm_valid_facts($facts) !== null) {
+        brig_error('ReportFacts failed the server evidence-boundary validation.', 400, 'invalid_reportfacts');
     }
 }
 
@@ -49,25 +53,65 @@ function brig_ai_wording_facts(array $facts): array
             }
         }
     }
-    $forRelevantMetrics = static function ($rows) use ($relevant): array {
+    $forRelevantMetrics = static function ($rows, array $fields) use ($relevant): array {
         if (!is_array($rows)) return [];
-        return array_values(array_filter($rows, static function ($row) use ($relevant): bool {
-            return is_array($row) && is_string($row['metric_key'] ?? null) && isset($relevant[$row['metric_key']]);
-        }));
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !is_string($row['metric_key'] ?? null) || !isset($relevant[$row['metric_key']])) {
+                continue;
+            }
+            $clean = [];
+            foreach ($fields as $field) {
+                if (array_key_exists($field, $row)) {
+                    $clean[$field] = $row[$field];
+                }
+            }
+            $out[] = $clean;
+        }
+        return $out;
     };
+    $projectRows = static function ($rows, array $fields, int $limit): array {
+        if (!is_array($rows)) return [];
+        $out = [];
+        foreach (array_slice($rows, 0, $limit) as $row) {
+            if (!is_array($row)) continue;
+            $clean = [];
+            foreach ($fields as $field) {
+                if (array_key_exists($field, $row)) {
+                    $clean[$field] = $row[$field];
+                }
+            }
+            $out[] = $clean;
+        }
+        return $out;
+    };
+
+    $boardActions = [];
+    foreach (array_slice(is_array($facts['board_actions'] ?? null) ? $facts['board_actions'] : [], 0, 5) as $action) {
+        if (!is_array($action)) continue;
+        $category = is_string($action['category'] ?? null) ? $action['category'] : '';
+        $sourceTitle = is_string($action['title'] ?? null) ? $action['title'] : (is_string($action['source_title'] ?? null) ? $action['source_title'] : '');
+        if ($category !== '' && $sourceTitle !== '') {
+            $boardActions[] = [
+                'category' => $category,
+                'source_title' => $sourceTitle,
+                'rationale' => is_string($action['rationale'] ?? null) ? $action['rationale'] : '',
+            ];
+        }
+    }
 
     return [
         'executive_status' => $facts['executive_status'] ?? null,
         'confidence' => $facts['confidence'] ?? null,
         'headline' => $facts['headline'] ?? null,
-        'observed_metrics' => $forRelevantMetrics($facts['observed_metrics'] ?? []),
-        'trend_results' => $forRelevantMetrics($facts['trend_results'] ?? []),
-        'findings' => $findings,
-        'contradictions' => array_slice(is_array($facts['contradictions'] ?? null) ? $facts['contradictions'] : [], 0, 5),
-        'relationships' => array_slice(is_array($facts['relationships'] ?? null) ? $facts['relationships'] : [], 0, 8),
+        'observed_metrics' => $forRelevantMetrics($facts['observed_metrics'] ?? [], ['metric_key', 'name', 'unit', 'current', 'previous', 'target']),
+        'trend_results' => $forRelevantMetrics($facts['trend_results'] ?? [], ['metric_key', 'direction', 'band', 'interpretation', 'percentageDelta', 'percentagePointDelta']),
+        'findings' => $projectRows($findings, ['metric_key', 'kind', 'headline'], 8),
+        'contradictions' => $projectRows($facts['contradictions'] ?? [], ['rule_key', 'title', 'explanation'], 5),
+        'relationships' => $projectRows($facts['relationships'] ?? [], ['rule_key', 'interpretation'], 8),
         'strategic_priorities' => array_slice(is_array($facts['strategic_priorities'] ?? null) ? $facts['strategic_priorities'] : [], 0, 5),
-        'board_actions' => array_slice(is_array($facts['board_actions'] ?? null) ? $facts['board_actions'] : [], 0, 5),
-        'approved_numbers' => $forRelevantMetrics($facts['approved_numbers'] ?? []),
+        'board_actions' => $boardActions,
+        'approved_numbers' => $forRelevantMetrics($facts['approved_numbers'] ?? [], ['metric_key', 'label', 'value']),
         'approved_metric_keys' => array_keys($relevant),
     ];
 }
@@ -89,8 +133,9 @@ function brig_build_prompts(array $facts, string $audience, string $style, strin
         . "- Do NOT state causal relationships; relationships are analytical signals, not proof.\n"
         . "- Preserve uncertainty and the stated confidence level.\n"
         . "- Write for a Board audience with professional, neutral, concise language (audience: {$audience}; style: {$style}; language: {$language}).\n"
+        . "- For board_actions, copy each input category and source_title exactly once; do not add, remove or reorder them.\n"
         . "- Respond with a SINGLE JSON object only, using this schema: "
-        . "{\"executive_headline\":string,\"executive_summary\":string,\"key_risks\":string[],\"key_achievements\":string[],\"strategic_priorities\":string[],\"board_actions\":string[]}";
+        . "{\"executive_headline\":string,\"executive_summary\":string,\"key_risks\":string[],\"key_achievements\":string[],\"strategic_priorities\":string[],\"board_actions\":[{\"category\":string,\"source_title\":string,\"title\":string,\"rationale\":string}]}";
 
     $user = "TRUSTED REPORT FACTS (the only evidence you may use):\n"
         . json_encode($minimal, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
@@ -107,10 +152,19 @@ function brig_collect_output_strings(array $data): array
     foreach (['executive_headline', 'executive_summary'] as $k) {
         if (isset($data[$k]) && is_string($data[$k])) $strings[] = $data[$k];
     }
-    foreach (['key_risks', 'key_achievements', 'strategic_priorities', 'board_actions'] as $k) {
+    foreach (['key_risks', 'key_achievements', 'strategic_priorities'] as $k) {
         if (isset($data[$k]) && is_array($data[$k])) {
             foreach ($data[$k] as $v) {
                 if (is_string($v)) $strings[] = $v;
+            }
+        }
+    }
+    if (isset($data['board_actions']) && is_array($data['board_actions'])) {
+        foreach ($data['board_actions'] as $action) {
+            if (is_array($action)) {
+                foreach (['title', 'rationale'] as $field) {
+                    if (isset($action[$field]) && is_string($action[$field])) $strings[] = $action[$field];
+                }
             }
         }
     }
@@ -186,7 +240,7 @@ function brig_validate_output(string $rawText, array $facts): array
         }
     }
     // List fields are lenient: accept a bare string, an array, or a missing key.
-    foreach (['key_risks', 'key_achievements', 'strategic_priorities', 'board_actions'] as $k) {
+    foreach (['key_risks', 'key_achievements', 'strategic_priorities'] as $k) {
         $v = $data[$k] ?? [];
         if (is_string($v)) {
             $v = [$v];
@@ -199,6 +253,51 @@ function brig_validate_output(string $rawText, array $facts): array
             static fn($x) => $x !== ''
         ));
     }
+
+    $expectedActions = [];
+    foreach (($facts['board_actions'] ?? []) as $action) {
+        if (!is_array($action)) continue;
+        $category = is_string($action['category'] ?? null) ? trim($action['category']) : '';
+        $sourceTitle = is_string($action['source_title'] ?? null) ? trim($action['source_title']) : (is_string($action['title'] ?? null) ? trim($action['title']) : '');
+        if ($category !== '' && $sourceTitle !== '') {
+            $key = $category . "\0" . $sourceTitle;
+            $expectedActions[$key] = ($expectedActions[$key] ?? 0) + 1;
+        }
+    }
+
+    $rawActions = $data['board_actions'] ?? [];
+    if (!is_array($rawActions)) {
+        return ['ok' => false, 'reason' => 'schema_board_actions'];
+    }
+    $actions = [];
+    $seenActions = [];
+    foreach ($rawActions as $action) {
+        if (!is_array($action)) {
+            return ['ok' => false, 'reason' => 'schema_board_actions'];
+        }
+        $category = is_string($action['category'] ?? null) ? trim($action['category']) : '';
+        $sourceTitle = is_string($action['source_title'] ?? null) ? trim($action['source_title']) : '';
+        $title = is_string($action['title'] ?? null) ? trim($action['title']) : '';
+        $rationale = is_string($action['rationale'] ?? null) ? trim($action['rationale']) : '';
+        if ($category === '' || $sourceTitle === '' || $title === '' || $rationale === '') {
+            return ['ok' => false, 'reason' => 'schema_board_actions'];
+        }
+        $key = $category . "\0" . $sourceTitle;
+        if (!isset($expectedActions[$key])) {
+            return ['ok' => false, 'reason' => 'unlinked_board_action'];
+        }
+        $seenActions[$key] = ($seenActions[$key] ?? 0) + 1;
+        if ($seenActions[$key] > $expectedActions[$key]) {
+            return ['ok' => false, 'reason' => 'duplicate_board_action'];
+        }
+        $actions[] = ['category' => $category, 'source_title' => $sourceTitle, 'title' => $title, 'rationale' => $rationale];
+    }
+    foreach ($expectedActions as $key => $count) {
+        if (($seenActions[$key] ?? 0) !== $count) {
+            return ['ok' => false, 'reason' => 'incomplete_board_actions'];
+        }
+    }
+    $data['board_actions'] = $actions;
 
     $strings = brig_collect_output_strings($data);
     $text = strtolower(implode(' ', $strings));
@@ -231,8 +330,14 @@ function brig_validate_output(string $rawText, array $facts): array
     preg_match_all('/-?\d[\d,\.]*\s*%?/', implode(' ', $strings), $mm);
     foreach ($mm[0] as $token) {
         $digits = preg_replace('/[^0-9]/', '', $token);
-        if ($digits === '' || strlen($digits) <= 1) {
-            continue; // ignore ordinals 0-9 to avoid false hits ("3 priorities")
+        if ($digits === '') {
+            continue;
+        }
+        // Bare single digits are often ordinary count words ("3 priorities"), but
+        // a single digit carrying a unit marker is a quantitative claim and must
+        // still match approved evidence.
+        if (strlen($digits) <= 1 && strpos($token, '%') === false) {
+            continue;
         }
         $ok = false;
         foreach (brig_number_forms($token) as $f) {
@@ -266,12 +371,38 @@ function brig_generate_language(string $providerKey, array $facts, string $audie
     if ($cfg === null) {
         brig_error('Unknown provider.', 400, 'unknown_provider');
     }
+    if (($cfg['enabled'] ?? true) === false) {
+        brig_respond([
+            'ok' => false,
+            'error' => 'The selected AI provider is disabled on this deployment. Your deterministic Board report remains available.',
+            'code' => 'provider_disabled',
+        ], 503);
+    }
     if (($cfg['api_key'] ?? '') === '') {
         brig_respond([
             'ok' => false,
             'error' => 'AI enhancement is temporarily unavailable. Your deterministic Board report remains available.',
             'code' => 'provider_unconfigured',
         ], 503);
+    }
+
+    $minuteLimit = (int) ($cfg['minute_limit'] ?? 0);
+    if ($minuteLimit <= 0 || !brig_counter_hit('provider-minute:' . $providerKey, $minuteLimit, 60)) {
+        header('Retry-After: 60');
+        brig_respond([
+            'ok' => false,
+            'error' => 'The selected AI provider is temporarily at capacity. Your deterministic Board report remains available.',
+            'code' => 'provider_minute_limited',
+        ], 429);
+    }
+    $dailyLimit = (int) ($cfg['daily_limit'] ?? 0);
+    if ($dailyLimit <= 0 || !brig_counter_hit('provider-day:' . $providerKey, $dailyLimit, 86400)) {
+        header('Retry-After: 3600');
+        brig_respond([
+            'ok' => false,
+            'error' => 'The selected AI provider daily capacity has been reached. Your deterministic Board report remains available.',
+            'code' => 'provider_daily_limited',
+        ], 429);
     }
 
     $maxRetries = max(0, (int) ($cfg['max_retries'] ?? 2));
@@ -304,7 +435,8 @@ function brig_generate_language(string $providerKey, array $facts, string $audie
                 $repairTried = true;
                 $system .= "\n\nIMPORTANT: Your previous response failed validation (" . $reason . "). "
                     . 'Return ONLY one valid JSON object with exactly these keys: executive_headline, executive_summary, '
-                    . 'key_risks, key_achievements, strategic_priorities, board_actions. Each list MUST be a JSON array of strings. '
+                    . 'key_risks, key_achievements, strategic_priorities, board_actions. The first three lists MUST be JSON arrays of strings; '
+                    . 'board_actions MUST be objects copying category and source_title exactly from the supplied actions. '
                     . 'Copy every number exactly as it appears in approved_numbers; do not include any other numbers, years, dates, '
                     . 'markdown or commentary.';
                 continue;
@@ -339,12 +471,14 @@ function brig_generate_language(string $providerKey, array $facts, string $audie
     if ($status === 200) {
         $lastDetail = $lastDetail ?: 'Provider returned no usable text.';
     }
+    if (is_string($lastDetail) && $lastDetail !== '') {
+        error_log('[BRIG] provider error from ' . $providerKey . ' (HTTP ' . $status . '): ' . $lastDetail);
+    }
     brig_respond([
         'ok' => false,
         'error' => 'AI enhancement is temporarily unavailable. Your deterministic Board report remains available.',
         'code' => 'provider_error',
         'provider_status' => $status,
-        'detail' => $lastDetail,
     ], 502);
 }
 
